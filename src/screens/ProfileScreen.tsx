@@ -1,0 +1,436 @@
+import { useNavigation } from '@react-navigation/native';
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { apiV1Request } from '../api/client';
+import { TenantMemberItem, UserProfilePayload } from '../api/types';
+import { useAuth } from '../auth/AuthContext';
+import { BrandHeader } from '../components/BrandHeader';
+import {
+  Field,
+  NoticeBanner,
+  PrimaryButton,
+} from '../components/FormPrimitives';
+import { ThemeMode, useTheme } from '../theme/tokens';
+import { getDeviceTimeZone } from '../utils/timezone';
+
+export function ProfileScreen() {
+  const navigation = useNavigation<{ navigate: (name: string) => void }>();
+  const { palette, themeMode, setThemeMode } = useTheme();
+  const {
+    meData,
+    activeTenantId,
+    isTenantAdmin,
+    isOperator,
+    refreshMe,
+    createTenant,
+    signOut,
+  } = useAuth();
+
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [timezone, setTimezone] = useState(() => getDeviceTimeZone());
+  const [bio, setBio] = useState('');
+
+  const [members, setMembers] = useState<TenantMemberItem[]>([]);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [newOrgName, setNewOrgName] = useState('');
+
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [inviting, setInviting] = useState(false);
+  const [creatingOrg, setCreatingOrg] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchData = useCallback(async () => {
+    const [profRes, memRes] = await Promise.all([
+      apiV1Request<UserProfilePayload>('/api/v1/profile'),
+      activeTenantId
+        ? apiV1Request<{ members: TenantMemberItem[] }>(
+            `/api/v1/tenants/${encodeURIComponent(activeTenantId)}/members`,
+            { tenantId: activeTenantId },
+          )
+        : Promise.resolve({
+            ok: true,
+            status: 200,
+            data: { members: [] },
+            errorMessage: null,
+            errorCode: null,
+          }),
+    ]);
+
+    if (profRes.ok && profRes.data) {
+      setName(profRes.data.user.name || '');
+      setPhone(profRes.data.profile.phone || '');
+      setBio(profRes.data.profile.bio || '');
+      setTimezone(
+        profRes.data.profile.timezone && profRes.data.profile.timezone !== 'UTC'
+          ? profRes.data.profile.timezone
+          : getDeviceTimeZone(),
+      );
+    }
+    if (memRes.ok && memRes.data) {
+      setMembers(memRes.data.members);
+    }
+  }, [activeTenantId]);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    try {
+      await fetchData();
+    } finally {
+      setLoading(false);
+    }
+  }, [fetchData]);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      if (!active) return;
+      await fetchData();
+    })();
+    return () => {
+      active = false;
+    };
+  }, [fetchData]);
+
+  async function handleSaveProfile() {
+    setSaving(true);
+    setNotice(null);
+    setError(null);
+    try {
+      const res = await apiV1Request<UserProfilePayload>('/api/v1/profile', {
+        method: 'PATCH',
+        body: {
+          name: name.trim(),
+          phone: phone.trim(),
+          timezone: timezone.trim(),
+          bio: bio.trim(),
+        },
+      });
+      if (!res.ok) {
+        setError(res.errorMessage || 'Could not save profile');
+        return;
+      }
+      await refreshMe();
+      setNotice('Profile and location timezone saved.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleInviteMember() {
+    if (!activeTenantId || !inviteEmail.trim()) return;
+    setInviting(true);
+    setNotice(null);
+    setError(null);
+    try {
+      const res = await apiV1Request(
+        `/api/v1/tenants/${encodeURIComponent(activeTenantId)}/members`,
+        {
+          method: 'POST',
+          tenantId: activeTenantId,
+          body: { email: inviteEmail.trim().toLowerCase(), role: 'TENANT_MEMBER' },
+        },
+      );
+      if (!res.ok) {
+        setError(res.errorMessage || 'Could not invite member');
+        return;
+      }
+      setInviteEmail('');
+      setNotice('Team member invited.');
+      await loadData();
+    } finally {
+      setInviting(false);
+    }
+  }
+
+  async function handleCreateOrg() {
+    if (!newOrgName.trim()) return;
+    setCreatingOrg(true);
+    setNotice(null);
+    setError(null);
+    try {
+      const res = await createTenant(newOrgName, 'BDT');
+      if (!res.ok) {
+        setError(res.error || 'Could not create organization');
+        return;
+      }
+      setNewOrgName('');
+      setNotice('New organization created and activated.');
+    } finally {
+      setCreatingOrg(false);
+    }
+  }
+
+  return (
+    <SafeAreaView
+      style={[styles.safe, { backgroundColor: palette.canvas }]}
+      edges={['top']}
+    >
+      <BrandHeader
+        title="Account & More"
+        subtitle={meData?.user.email || ''}
+      />
+
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        refreshControl={
+          <RefreshControl
+            refreshing={loading}
+            onRefresh={() => void loadData()}
+            tintColor={palette.accent}
+          />
+        }
+      >
+        <NoticeBanner message={notice} tone="success" />
+        <NoticeBanner message={error} tone="error" />
+
+        {/* Quick Navigation */}
+        <View style={styles.quickNavRow}>
+          <View style={{ flex: 1 }}>
+            <PrimaryButton
+              title="Billing & Quota"
+              variant="secondary"
+              onPress={() => navigation.navigate('Billing')}
+            />
+          </View>
+          {isOperator ? (
+            <View style={{ flex: 1 }}>
+              <PrimaryButton
+                title="Admin Console"
+                onPress={() => navigation.navigate('Admin')}
+              />
+            </View>
+          ) : null}
+        </View>
+
+        {/* Theme Switcher */}
+        <View
+          style={[
+            styles.panel,
+            { backgroundColor: palette.surface, borderColor: palette.border },
+          ]}
+        >
+          <Text style={[styles.panelTitle, { color: palette.ink }]}>
+            Appearance
+          </Text>
+          <View style={styles.themeRow}>
+            {(['auto', 'light', 'dark'] as ThemeMode[]).map((m) => {
+              const active = themeMode === m;
+              return (
+                <Pressable
+                  key={m}
+                  onPress={() => setThemeMode(m)}
+                  style={[
+                    styles.themeChip,
+                    {
+                      backgroundColor: active ? palette.ctaBg : palette.canvas,
+                      borderColor: active ? palette.ctaBg : palette.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.themeText,
+                      { color: active ? '#FFFFFF' : palette.inkSecondary },
+                    ]}
+                  >
+                    {m.toUpperCase()}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Profile & Timezone */}
+        <View
+          style={[
+            styles.panel,
+            { backgroundColor: palette.surface, borderColor: palette.border },
+          ]}
+        >
+          <Text style={[styles.panelTitle, { color: palette.ink }]}>
+            Profile & Timezone
+          </Text>
+          <Field
+            label="Full Name"
+            value={name}
+            onChangeText={setName}
+            placeholder="Your Name"
+          />
+          <Field
+            label="Phone"
+            value={phone}
+            onChangeText={setPhone}
+            placeholder="+88017..."
+            keyboardType="phone-pad"
+          />
+
+          <View style={styles.tzRow}>
+            <View style={{ flex: 1 }}>
+              <Field
+                label="Location IANA Timezone"
+                value={timezone}
+                onChangeText={setTimezone}
+                placeholder="Asia/Dhaka"
+                autoCapitalize="none"
+              />
+            </View>
+            <Pressable
+              onPress={() => setTimezone(getDeviceTimeZone())}
+              style={[
+                styles.detectBtn,
+                { borderColor: palette.border, backgroundColor: palette.elevated },
+              ]}
+            >
+              <Text style={[styles.detectText, { color: palette.ink }]}>
+                Detect
+              </Text>
+            </Pressable>
+          </View>
+
+          <Field
+            label="Bio"
+            value={bio}
+            onChangeText={setBio}
+            placeholder="Founder, Content Strategist..."
+            multiline
+          />
+
+          <PrimaryButton
+            title={saving ? 'Saving...' : 'Save Profile'}
+            loading={saving}
+            onPress={() => void handleSaveProfile()}
+          />
+        </View>
+
+        {/* Team & Organizations */}
+        <View
+          style={[
+            styles.panel,
+            { backgroundColor: palette.surface, borderColor: palette.border },
+          ]}
+        >
+          <Text style={[styles.panelTitle, { color: palette.ink }]}>
+            Team Members ({members.length})
+          </Text>
+          {members.map((m) => (
+            <View
+              key={m.id}
+              style={[
+                styles.memberRow,
+                { backgroundColor: palette.canvas, borderColor: palette.border },
+              ]}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.memberName, { color: palette.ink }]}>
+                  {m.name || m.email}
+                </Text>
+                <Text style={[styles.memberSub, { color: palette.inkMuted }]}>
+                  {m.email} · {m.role}
+                </Text>
+              </View>
+              <Text style={[styles.memberStatus, { color: palette.accentInk }]}>
+                {m.status}
+              </Text>
+            </View>
+          ))}
+
+          {isTenantAdmin ? (
+            <View style={{ gap: 10, paddingTop: 4 }}>
+              <Field
+                label="Invite Team Member by Email"
+                value={inviteEmail}
+                onChangeText={setInviteEmail}
+                placeholder="teammate@domain.com"
+                autoCapitalize="none"
+                keyboardType="email-address"
+              />
+              <PrimaryButton
+                title={inviting ? 'Inviting...' : 'Send Team Invite'}
+                variant="secondary"
+                loading={inviting}
+                onPress={() => void handleInviteMember()}
+              />
+            </View>
+          ) : null}
+
+          <View style={[styles.divider, { backgroundColor: palette.border }]} />
+          <Field
+            label="Create New Organization"
+            value={newOrgName}
+            onChangeText={setNewOrgName}
+            placeholder="Agency Client Workspace"
+          />
+          <PrimaryButton
+            title={creatingOrg ? 'Creating...' : 'Create Organization'}
+            variant="secondary"
+            loading={creatingOrg}
+            onPress={() => void handleCreateOrg()}
+          />
+        </View>
+
+        <PrimaryButton
+          title="Sign Out"
+          variant="danger"
+          onPress={() => void signOut()}
+        />
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1 },
+  scroll: { padding: 16, gap: 14 },
+  quickNavRow: { flexDirection: 'row', gap: 10 },
+  panel: {
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 15,
+    gap: 12,
+  },
+  panelTitle: { fontSize: 15.5, fontWeight: '700' },
+  themeRow: { flexDirection: 'row', gap: 8 },
+  themeChip: {
+    flex: 1,
+    minHeight: 42,
+    borderWidth: 1,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  themeText: { fontSize: 12.5, fontWeight: '700' },
+  tzRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  detectBtn: {
+    minHeight: 46,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    justifyContent: 'center',
+  },
+  detectText: { fontSize: 13, fontWeight: '600' },
+  memberRow: {
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 11,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  memberName: { fontSize: 13.5, fontWeight: '600' },
+  memberSub: { fontSize: 11.5 },
+  memberStatus: { fontSize: 11.5, fontWeight: '700', textTransform: 'uppercase' },
+  divider: { height: 1, marginVertical: 4 },
+});
