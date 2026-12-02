@@ -1,3 +1,4 @@
+import * as WebBrowser from 'expo-web-browser';
 import React, {
   createContext,
   useCallback,
@@ -6,7 +7,9 @@ import React, {
   useMemo,
   useState,
 } from 'react';
+import { Linking, Platform } from 'react-native';
 import {
+  API_BASE_URL,
   apiV1Request,
   authPostRequest,
   clearAllStoredAuth,
@@ -19,9 +22,12 @@ import {
 } from '../api/client';
 import { MePayload, TenantSummary } from '../api/types';
 
+WebBrowser.maybeCompleteAuthSession();
+
 interface AuthActionResult {
   ok: boolean;
   requiresEmailVerification?: boolean;
+  cancelled?: boolean;
   error?: string;
 }
 
@@ -38,6 +44,7 @@ interface AuthContextValue {
   selectTenant: (tenantId: string) => Promise<void>;
   refreshMe: () => Promise<boolean>;
   signIn: (email: string, password: string) => Promise<AuthActionResult>;
+  signInWithGoogle: () => Promise<AuthActionResult>;
   signUp: (name: string, email: string, password: string) => Promise<AuthActionResult>;
   verifyEmailOtp: (email: string, otp: string) => Promise<AuthActionResult>;
   resendOtp: (
@@ -57,6 +64,44 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+
+async function resolveMobileAuthRedirectUrl(): Promise<string> {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    return `${window.location.origin}/`;
+  }
+  const initialUrl = await Linking.getInitialURL().catch(() => null);
+  if (
+    initialUrl &&
+    (initialUrl.startsWith('exp://') || initialUrl.startsWith('exps://'))
+  ) {
+    const cleanBase = initialUrl.split('?')[0].replace(/\/+$/, '');
+    const root = cleanBase.includes('/--/')
+      ? cleanBase.split('/--/')[0]
+      : cleanBase;
+    return `${root}/--/auth-callback`;
+  }
+  return 'aifeedhq://auth-callback';
+}
+
+function extractOauthCallbackParams(rawUrl: string): {
+  code: string;
+  oauthError: string;
+} {
+  try {
+    const parsed = new URL(rawUrl);
+    return {
+      code: parsed.searchParams.get('code')?.trim() || '',
+      oauthError: parsed.searchParams.get('oauthError')?.trim() || '',
+    };
+  } catch {
+    const codeMatch = rawUrl.match(/[?&]code=([^&]+)/);
+    const errMatch = rawUrl.match(/[?&]oauthError=([^&]+)/);
+    return {
+      code: codeMatch ? decodeURIComponent(codeMatch[1]) : '',
+      oauthError: errMatch ? decodeURIComponent(errMatch[1]) : '',
+    };
+  }
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [booting, setBooting] = useState(true);
@@ -84,10 +129,55 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return true;
   }, []);
 
+  const exchangeMobileOauthCode = useCallback(
+    async (code: string): Promise<AuthActionResult> => {
+      const res = await authPostRequest<{
+        ok?: boolean;
+        data?: { sessionToken?: string; jwtToken?: string };
+      }>('/api/v1/auth/google/mobile-exchange', { code });
+
+      const sessionToken = res.data?.data?.sessionToken?.trim() || '';
+      const jwtToken = res.data?.data?.jwtToken?.trim() || '';
+      if (!res.ok || !sessionToken) {
+        return {
+          ok: false,
+          error:
+            res.errorMessage || 'Failed to complete Google authentication.',
+        };
+      }
+
+      await setStoredTokens({
+        sessionToken,
+        ...(jwtToken ? { jwtToken } : {}),
+      });
+      if (!jwtToken) {
+        await refreshJwtFromSession();
+      }
+      const loaded = await refreshMe();
+      if (!loaded) {
+        return {
+          ok: false,
+          error: 'Google sign-in succeeded, but could not load profile.',
+        };
+      }
+      return { ok: true };
+    },
+    [refreshMe],
+  );
+
   useEffect(() => {
     let active = true;
     void (async () => {
       try {
+        if (Platform.OS === 'web' && typeof window !== 'undefined') {
+          const params = new URLSearchParams(window.location.search);
+          const webCode = params.get('code')?.trim() || '';
+          if (webCode) {
+            window.history.replaceState({}, '', window.location.pathname || '/');
+            await exchangeMobileOauthCode(webCode);
+            return;
+          }
+        }
         const [sessionToken, jwtToken] = await Promise.all([
           getStoredSessionToken(),
           getStoredJwtToken(),
@@ -108,7 +198,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
     };
-  }, [refreshMe]);
+  }, [exchangeMobileOauthCode, refreshMe]);
 
   const captureTokensFromAuthResponse = useCallback(
     async (headers: Headers, data: Record<string, unknown> | null) => {
@@ -158,6 +248,72 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     },
     [captureTokensFromAuthResponse, refreshMe],
   );
+
+  const signInWithGoogle = useCallback(async (): Promise<AuthActionResult> => {
+    try {
+      const providerCheck = await fetch(`${API_BASE_URL}/api/v1/auth/providers`).catch(
+        () => null,
+      );
+      if (providerCheck?.ok) {
+        const json = (await providerCheck.json().catch(() => null)) as {
+          ok?: boolean;
+          data?: { google?: boolean };
+        } | null;
+        if (json?.ok && json.data?.google === false) {
+          return {
+            ok: false,
+            error:
+              'Google OAuth is not configured on api.aifeedhq.com yet.',
+          };
+        }
+      }
+
+      const redirectUrl = await resolveMobileAuthRedirectUrl();
+      const startUrl = `${API_BASE_URL}/api/v1/auth/google/mobile-start?redirect=${encodeURIComponent(
+        redirectUrl,
+      )}`;
+      const result = await WebBrowser.openAuthSessionAsync(startUrl, redirectUrl);
+
+      if (result.type === 'cancel' || result.type === 'dismiss') {
+        return { ok: false, cancelled: true };
+      }
+
+      if (result.type !== 'success' || !result.url) {
+        return {
+          ok: false,
+          error: 'Google authentication did not complete. Please try again.',
+        };
+      }
+
+      const { code, oauthError } = extractOauthCallbackParams(result.url);
+      if (oauthError) {
+        return {
+          ok: false,
+          error:
+            oauthError === 'google_not_configured'
+              ? 'Google OAuth keys are missing on the backend.'
+              : `Google sign-in failed (${oauthError}).`,
+        };
+      }
+
+      if (!code) {
+        return {
+          ok: false,
+          error: 'Google sign-in returned without an authorization code.',
+        };
+      }
+
+      return exchangeMobileOauthCode(code);
+    } catch (err) {
+      return {
+        ok: false,
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Could not launch Google Sign-In.',
+      };
+    }
+  }, [exchangeMobileOauthCode]);
 
   const signUp = useCallback(
     async (
@@ -316,6 +472,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       selectTenant,
       refreshMe,
       signIn,
+      signInWithGoogle,
       signUp,
       verifyEmailOtp,
       resendOtp,
@@ -332,6 +489,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       selectTenant,
       refreshMe,
       signIn,
+      signInWithGoogle,
       signUp,
       verifyEmailOtp,
       resendOtp,

@@ -19,8 +19,14 @@ type AuthMode = 'login' | 'register' | 'verify-otp' | 'forgot-otp';
 
 export function LoginScreen() {
   const { palette, cycleThemeMode, themeMode } = useTheme();
-  const { signIn, signUp, verifyEmailOtp, resendOtp, resetPasswordWithOtp } =
-    useAuth();
+  const {
+    signIn,
+    signInWithGoogle,
+    signUp,
+    verifyEmailOtp,
+    resendOtp,
+    resetPasswordWithOtp,
+  } = useAuth();
 
   const [mode, setMode] = useState<AuthMode>('login');
   const [name, setName] = useState('');
@@ -31,8 +37,24 @@ export function LoginScreen() {
   const [resetSent, setResetSent] = useState(false);
 
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  async function handleGoogleAuth() {
+    if (busy || googleBusy) return;
+    setGoogleBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await signInWithGoogle();
+      if (!res.ok && !res.cancelled && res.error) {
+        setError(res.error);
+      }
+    } finally {
+      setGoogleBusy(false);
+    }
+  }
 
   async function handleLogin() {
     if (!email.trim() || !password) {
@@ -218,6 +240,44 @@ export function LoginScreen() {
             <NoticeBanner message={notice} tone="success" />
             <NoticeBanner message={error} tone="error" />
 
+            {mode === 'login' || mode === 'register' ? (
+              <>
+                <Pressable
+                  disabled={busy || googleBusy}
+                  onPress={() => void handleGoogleAuth()}
+                  style={({ pressed }) => [
+                    styles.googleBtn,
+                    {
+                      backgroundColor: palette.canvas,
+                      borderColor: palette.borderStrong,
+                      opacity: googleBusy ? 0.7 : pressed ? 0.85 : 1,
+                    },
+                  ]}
+                >
+                  <Ionicons name="logo-google" size={18} color="#4285F4" />
+                  <Text style={[styles.googleBtnText, { color: palette.ink }]}>
+                    {googleBusy
+                      ? 'Connecting to Google...'
+                      : mode === 'register'
+                        ? 'Sign up with Google'
+                        : 'Sign in with Google'}
+                  </Text>
+                </Pressable>
+
+                <View style={styles.dividerRow}>
+                  <View
+                    style={[styles.dividerLine, { backgroundColor: palette.border }]}
+                  />
+                  <Text style={[styles.dividerText, { color: palette.inkMuted }]}>
+                    OR USE EMAIL
+                  </Text>
+                  <View
+                    style={[styles.dividerLine, { backgroundColor: palette.border }]}
+                  />
+                </View>
+              </>
+            ) : null}
+
             {mode === 'register' ? (
               <Field
                 label="Full Name"
@@ -391,6 +451,29 @@ const styles = StyleSheet.create({
   },
   heading: { fontSize: 20, fontWeight: '700' },
   caption: { fontSize: 12.5, lineHeight: 18 },
+  googleBtn: {
+    minHeight: 48,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  googleBtnText: { fontSize: 14.5, fontWeight: '600' },
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginVertical: 2,
+  },
+  dividerLine: { flex: 1, height: 1 },
+  dividerText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 0.7,
+  },
   linksRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
