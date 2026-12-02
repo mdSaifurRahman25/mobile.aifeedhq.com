@@ -296,6 +296,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signInWithGoogle = useCallback(async (): Promise<AuthActionResult> => {
+    let pollTimer: ReturnType<typeof setInterval> | null = null;
     try {
       const providerCheck = await fetch(`${API_BASE_URL}/api/v1/auth/providers`).catch(
         () => null,
@@ -314,42 +315,94 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
+      const initRes = await authPostRequest<{
+        ok?: boolean;
+        data?: { pollId?: string };
+      }>('/api/v1/auth/google/mobile-init', {});
+      const pollId = initRes.data?.data?.pollId?.trim() || '';
+
       const redirectUrl = await resolveMobileAuthRedirectUrl();
       const startUrl = `${API_BASE_URL}/api/v1/auth/google/mobile-start?redirect=${encodeURIComponent(
         redirectUrl,
-      )}`;
+      )}${pollId ? `&pollId=${encodeURIComponent(pollId)}` : ''}`;
+
+      let settled = false;
+      const pollOnce = async (): Promise<AuthActionResult | null> => {
+        if (!pollId) return null;
+        const pollRes = await fetch(
+          `${API_BASE_URL}/api/v1/auth/google/mobile-poll?pollId=${encodeURIComponent(
+            pollId,
+          )}`,
+        ).catch(() => null);
+        if (!pollRes?.ok) return null;
+        const pollJson = (await pollRes.json().catch(() => null)) as {
+          ok?: boolean;
+          data?: { status?: string; code?: string };
+        } | null;
+        const readyCode = pollJson?.data?.code?.trim() || '';
+        if (pollJson?.data?.status === 'ready' && readyCode) {
+          settled = true;
+          if (pollTimer) {
+            clearInterval(pollTimer);
+            pollTimer = null;
+          }
+          const redeemed = await exchangeMobileOauthCode(readyCode);
+          if (redeemed.ok && Platform.OS === 'ios') {
+            void WebBrowser.dismissBrowser().catch(() => undefined);
+          }
+          return redeemed;
+        }
+        return null;
+      };
+
+      if (pollId) {
+        pollTimer = setInterval(() => {
+          if (!settled) {
+            void pollOnce();
+          }
+        }, 1200);
+      }
+
       const result = await WebBrowser.openAuthSessionAsync(startUrl, redirectUrl);
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+
+      if (settled) {
+        return { ok: true };
+      }
+
+      if (result.type === 'success' && result.url) {
+        const { code, oauthError } = extractOauthCallbackParams(result.url);
+        if (oauthError) {
+          return {
+            ok: false,
+            error:
+              oauthError === 'google_not_configured'
+                ? 'Google OAuth keys are missing on the backend.'
+                : `Google sign-in failed (${oauthError}).`,
+          };
+        }
+        if (code) {
+          return exchangeMobileOauthCode(code);
+        }
+      }
+
+      // Final poll check in case user tapped X or Chrome blocked deep-link redirect
+      const finalPoll = await pollOnce();
+      if (finalPoll) {
+        return finalPoll;
+      }
 
       if (result.type === 'cancel' || result.type === 'dismiss') {
         return { ok: false, cancelled: true };
       }
 
-      if (result.type !== 'success' || !result.url) {
-        return {
-          ok: false,
-          error: 'Google authentication did not complete. Please try again.',
-        };
-      }
-
-      const { code, oauthError } = extractOauthCallbackParams(result.url);
-      if (oauthError) {
-        return {
-          ok: false,
-          error:
-            oauthError === 'google_not_configured'
-              ? 'Google OAuth keys are missing on the backend.'
-              : `Google sign-in failed (${oauthError}).`,
-        };
-      }
-
-      if (!code) {
-        return {
-          ok: false,
-          error: 'Google sign-in returned without an authorization code.',
-        };
-      }
-
-      return exchangeMobileOauthCode(code);
+      return {
+        ok: false,
+        error: 'Google authentication did not complete. Please try again.',
+      };
     } catch (err) {
       return {
         ok: false,
@@ -358,6 +411,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             ? err.message
             : 'Could not launch Google Sign-In.',
       };
+    } finally {
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
     }
   }, [exchangeMobileOauthCode]);
 
