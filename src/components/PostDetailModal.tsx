@@ -148,6 +148,69 @@ export function PostDetailModal({
             </View>
           ) : null}
 
+          {/* AI Model & Generation Cost Telemetry */}
+          {log.usedImageModel ||
+          log.usedTextModel ||
+          (typeof log.generationCostUsd === 'number' && log.generationCostUsd > 0) ? (
+            <View style={styles.blockWrap}>
+              <Text style={[styles.blockTitle, { color: palette.inkMuted }]}>
+                AI Model &amp; Cost Telemetry
+              </Text>
+              <View
+                style={[
+                  styles.valueBox,
+                  styles.telemetryGrid,
+                  { backgroundColor: palette.surface, borderColor: palette.border },
+                ]}
+              >
+                {log.usedTextModel ? (
+                  <View style={styles.telemetryCell}>
+                    <Text style={[styles.telemetryLabel, { color: palette.inkMuted }]}>
+                      TEXT LLM
+                    </Text>
+                    <Text style={[styles.monoValue, { color: palette.ink }]}>
+                      {log.usedTextModel}
+                    </Text>
+                  </View>
+                ) : null}
+                {log.usedImageModel ? (
+                  <View style={styles.telemetryCell}>
+                    <Text style={[styles.telemetryLabel, { color: palette.inkMuted }]}>
+                      IMAGE / REEL MODEL
+                    </Text>
+                    <Text style={[styles.monoValue, { color: palette.ink }]}>
+                      {log.usedImageModel}
+                    </Text>
+                  </View>
+                ) : null}
+                {typeof log.generationCostUsd === 'number' && log.generationCostUsd > 0 ? (
+                  <View style={styles.telemetryCell}>
+                    <Text style={[styles.telemetryLabel, { color: palette.inkMuted }]}>
+                      GENERATION COST
+                    </Text>
+                    <View style={styles.costRow}>
+                      <Text style={[styles.monoValue, { color: palette.accentInk }]}>
+                        ${log.generationCostUsd.toFixed(4)} USD
+                      </Text>
+                      <Text
+                        style={[
+                          styles.costSourceTag,
+                          {
+                            color: log.costIsEstimated
+                              ? palette.inkSecondary
+                              : palette.successText,
+                          },
+                        ]}
+                      >
+                        {log.costIsEstimated ? '(Est.)' : '(Runware Actual)'}
+                      </Text>
+                    </View>
+                  </View>
+                ) : null}
+              </View>
+            </View>
+          ) : null}
+
           {/* Remote Post ID */}
           {log.fbPostId ? (
             <DetailBlock
@@ -332,5 +395,25 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     lineHeight: 19,
     fontFamily: 'monospace',
+  },
+  telemetryGrid: {
+    gap: 10,
+  },
+  telemetryCell: {
+    gap: 2,
+  },
+  telemetryLabel: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+  },
+  costRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  costSourceTag: {
+    fontSize: 11.5,
+    fontWeight: '600',
   },
 });

@@ -11,6 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiV1Request } from '../api/client';
 import { AdminDiagnosticsPayload, AdminTenantItem } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
+import { AdminAiControlsCard } from '../components/AdminAiControlsCard';
 import { BrandHeader } from '../components/BrandHeader';
 import {
   Field,
@@ -144,6 +145,8 @@ export function AdminScreen() {
       >
         <NoticeBanner message={notice} tone="success" />
         <NoticeBanner message={error} tone="error" />
+
+        {isSuperAdmin ? <AdminAiControlsCard /> : null}
 
         <View
           style={[

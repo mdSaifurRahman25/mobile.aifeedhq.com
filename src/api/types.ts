@@ -88,6 +88,10 @@ export interface PostLogItem {
   fbPostId?: string;
   scheduledTime: string;
   errorLogs?: string;
+  usedTextModel?: string;
+  usedImageModel?: string;
+  generationCostUsd?: number;
+  costIsEstimated?: boolean;
 }
 
 export interface InteractionLogItem {
@@ -273,4 +277,94 @@ export interface AdminDiagnosticsPayload {
     errorLogs: string;
     scheduledTime: string;
   }[];
+}
+
+export type AdminTtsProvider = 'edge-tts' | 'fish-audio' | 'elevenlabs';
+
+export interface AdminImageModelItem {
+  id: string;
+  label: string;
+  steps?: number;
+  cfgScale?: number;
+  estimatedCostPerImageUsd?: number;
+  enabled: boolean;
+}
+
+export interface AdminTextModelItem {
+  id: string;
+  label: string;
+  enabled: boolean;
+}
+
+export interface ImagePresetItem {
+  id: string;
+  label: string;
+  tier: string;
+  notes: string;
+  steps?: number;
+  cfgScale?: number;
+  estimatedCostPerImageUsd: number;
+  estimatedCostPerReelUsd: number;
+}
+
+export interface TtsVoicePresetItem {
+  id: string;
+  provider: AdminTtsProvider;
+  label: string;
+  gender: 'Male' | 'Female' | 'Custom';
+  locale: string;
+  notes: string;
+}
+
+export interface AiPlatformSettingsPayload {
+  settings: {
+    source: 'database' | 'defaults';
+    imageModels: AdminImageModelItem[];
+    textModels: AdminTextModelItem[];
+    imagePresets: ImagePresetItem[];
+    bengaliOverlayFont: string;
+    englishOverlayFont: string;
+    ttsProvider: AdminTtsProvider;
+    ttsEdgeVoice: string;
+    ttsFishAudioVoiceId: string;
+    ttsFishAudioModel: string;
+    ttsElevenLabsVoiceId: string;
+    ttsElevenLabsModelId: string;
+    fishAudioApiKeyConfigured: boolean;
+    elevenLabsApiKeyConfigured: boolean;
+    ttsPresets: TtsVoicePresetItem[];
+    updatedAt: string | null;
+    updatedByUserId: string;
+  };
+}
+
+export interface AdminCostSummaryPayload {
+  costs: {
+    windowDays: number;
+    overall: {
+      totalPosts: number;
+      pricedPosts: number;
+      totalSpendUsd: number;
+      imagePostsCount: number;
+      imageAvgCostUsd: number;
+      videoReelsCount: number;
+      videoReelsAvgCostUsd: number;
+    };
+    byPostType: {
+      postType: string;
+      count: number;
+      pricedCount: number;
+      totalCostUsd: number;
+      avgCostUsd: number;
+    }[];
+    byImageModel: {
+      model: string;
+      label: string;
+      count: number;
+      totalCostUsd: number;
+      avgCostUsd: number;
+      exactCount: number;
+      estimatedCount: number;
+    }[];
+  };
 }
