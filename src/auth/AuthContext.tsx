@@ -5,9 +5,10 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
-import { Linking, Platform } from 'react-native';
+import { Linking, NativeModules, Platform } from 'react-native';
 import {
   API_BASE_URL,
   apiV1Request,
@@ -65,6 +66,25 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+function deriveExpoGoRedirectFromScriptUrl(): string | null {
+  try {
+    const sourceCode = (
+      NativeModules as { SourceCode?: { scriptURL?: unknown } }
+    )?.SourceCode;
+    const scriptUrl =
+      typeof sourceCode?.scriptURL === 'string' ? sourceCode.scriptURL : '';
+    if (!scriptUrl || !scriptUrl.startsWith('http')) {
+      return null;
+    }
+    const parsed = new URL(scriptUrl);
+    if (!parsed.host) return null;
+    // Both LAN (http://192.168.x.x:8081) and Expo Go tunnels (https://*.exp.direct) use exp://
+    return `exp://${parsed.host}/--/auth-callback`;
+  } catch {
+    return null;
+  }
+}
+
 async function resolveMobileAuthRedirectUrl(): Promise<string> {
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
     return `${window.location.origin}/`;
@@ -79,6 +99,10 @@ async function resolveMobileAuthRedirectUrl(): Promise<string> {
       ? cleanBase.split('/--/')[0]
       : cleanBase;
     return `${root}/--/auth-callback`;
+  }
+  const expoGoUrl = deriveExpoGoRedirectFromScriptUrl();
+  if (expoGoUrl) {
+    return expoGoUrl;
   }
   return 'aifeedhq://auth-callback';
 }
@@ -108,6 +132,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [meData, setMeData] = useState<MePayload | null>(null);
   const [tenants, setTenants] = useState<TenantSummary[]>([]);
   const [activeTenantId, setActiveTenantId] = useState('');
+  const redeemedCodesRef = useRef<Set<string>>(new Set());
 
   const refreshMe = useCallback(async (): Promise<boolean> => {
     const res = await apiV1Request<MePayload>('/api/v1/me');
@@ -131,10 +156,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const exchangeMobileOauthCode = useCallback(
     async (code: string): Promise<AuthActionResult> => {
+      const cleanCode = code.trim();
+      if (!cleanCode) {
+        return { ok: false, error: 'Missing Google sign-in code.' };
+      }
+      if (redeemedCodesRef.current.has(cleanCode)) {
+        return { ok: true };
+      }
+      redeemedCodesRef.current.add(cleanCode);
+
       const res = await authPostRequest<{
         ok?: boolean;
         data?: { sessionToken?: string; jwtToken?: string };
-      }>('/api/v1/auth/google/mobile-exchange', { code });
+      }>('/api/v1/auth/google/mobile-exchange', { code: cleanCode });
 
       const sessionToken = res.data?.data?.sessionToken?.trim() || '';
       const jwtToken = res.data?.data?.jwtToken?.trim() || '';
@@ -164,6 +198,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     },
     [refreshMe],
   );
+
+  useEffect(() => {
+    const sub = Linking.addEventListener('url', ({ url }) => {
+      const { code } = extractOauthCallbackParams(url);
+      if (code) {
+        void exchangeMobileOauthCode(code);
+      }
+    });
+    return () => {
+      sub.remove();
+    };
+  }, [exchangeMobileOauthCode]);
 
   useEffect(() => {
     let active = true;
