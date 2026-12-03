@@ -69,6 +69,7 @@ export function ChannelsScreen() {
   const [savingWs, setSavingWs] = useState(false);
   const [refreshingBrain, setRefreshingBrain] = useState(false);
   const [connecting, setConnecting] = useState(false);
+  const [movingChannelId, setMovingChannelId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -305,7 +306,42 @@ export function ChannelsScreen() {
     await loadChannels(activeTenantId, selectedWsId);
   }
 
+  async function handleMoveChannel(
+    ch: SocialChannelItem,
+    targetWorkspace: WorkspaceConfigItem,
+  ) {
+    if (!activeTenantId || !isTenantAdmin || targetWorkspace.id === ch.workspaceId) {
+      return;
+    }
+    setMovingChannelId(ch.id);
+    setNotice(null);
+    setError(null);
+    try {
+      const res = await apiV1Request<{ channel: SocialChannelItem }>(
+        `/api/v1/channels/${encodeURIComponent(ch.id)}`,
+        {
+          method: 'PATCH',
+          tenantId: activeTenantId,
+          body: { workspaceId: targetWorkspace.id },
+        },
+      );
+      if (!res.ok) {
+        setError(res.errorMessage || 'Could not move channel');
+        return;
+      }
+      setNotice(
+        `Moved ${ch.displayName || ch.externalAccountId} to "${targetWorkspace.name}".`,
+      );
+      await loadChannels(activeTenantId, selectedWsId);
+    } finally {
+      setMovingChannelId(null);
+    }
+  }
+
   const userTz = meData?.user?.timezone;
+  const activeWorkspace =
+    workspaces.find((w) => w.id === selectedWsId) || null;
+  const otherWorkspaces = workspaces.filter((w) => w.id !== selectedWsId);
 
   return (
     <SafeAreaView
@@ -493,6 +529,27 @@ export function ChannelsScreen() {
               </View>
             ) : null}
           </View>
+
+          {!isCreatingWs && activeWorkspace ? (
+            <View
+              style={[
+                styles.voiceBox,
+                { borderColor: palette.border, backgroundColor: palette.canvas },
+              ]}
+            >
+              <Text style={[styles.voiceTitle, { color: palette.ink }]}>
+                Workspace Brand Voice
+              </Text>
+              <Text style={[styles.voiceDesc, { color: palette.inkMuted }]}>
+                {activeWorkspace.voiceStatus === 'ready'
+                  ? `Trained & active: ${activeWorkspace.voiceName || 'Custom Voice'}. Automatic Reels, Stories, and Long Videos in this workspace use your cloned voice.`
+                  : activeWorkspace.voiceStatus === 'failed'
+                    ? activeWorkspace.voiceError ||
+                      'Voice training needs attention. Re-upload an MP3/WAV sample from Web Settings.'
+                    : 'Default voice active. Upload a 10-30s audio sample in Web Settings to clone your workspace voice.'}
+              </Text>
+            </View>
+          ) : null}
         </View>
 
         {/* Connected SocialChannels */}
@@ -625,6 +682,44 @@ export function ChannelsScreen() {
                       );
                     })}
                   </View>
+
+                  {isTenantAdmin && otherWorkspaces.length > 0 ? (
+                    <View
+                      style={[
+                        styles.moveBox,
+                        { borderTopColor: palette.border },
+                      ]}
+                    >
+                      <Text style={[styles.moveLabel, { color: palette.inkMuted }]}>
+                        Move to workspace:
+                      </Text>
+                      <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={styles.chipsRow}
+                      >
+                        {otherWorkspaces.map((targetWs) => (
+                          <Pressable
+                            key={targetWs.id}
+                            disabled={movingChannelId === ch.id}
+                            onPress={() => void handleMoveChannel(ch, targetWs)}
+                            style={[
+                              styles.chip,
+                              {
+                                borderColor: palette.border,
+                                backgroundColor: palette.elevated,
+                                opacity: movingChannelId === ch.id ? 0.6 : 1,
+                              },
+                            ]}
+                          >
+                            <Text style={[styles.chipText, { color: palette.ink }]}>
+                              {targetWs.name}
+                            </Text>
+                          </Pressable>
+                        ))}
+                      </ScrollView>
+                    </View>
+                  ) : null}
                 </View>
               ))
             )}
@@ -800,4 +895,18 @@ const styles = StyleSheet.create({
     gap: 11,
   },
   subTitle: { fontSize: 14, fontWeight: '700' },
+  voiceBox: {
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+    gap: 4,
+  },
+  voiceTitle: { fontSize: 13.5, fontWeight: '700' },
+  voiceDesc: { fontSize: 12, lineHeight: 17 },
+  moveBox: {
+    borderTopWidth: 1,
+    paddingTop: 10,
+    gap: 6,
+  },
+  moveLabel: { fontSize: 12, fontWeight: '600' },
 });
