@@ -53,6 +53,11 @@ export interface WorkspaceConfigItem {
   autoPostEnabled: boolean;
   autoCommentReplyEnabled: boolean;
   autoInboxReplyEnabled: boolean;
+  hasCustomVoice?: boolean;
+  voiceName?: string;
+  voiceStatus?: 'none' | 'ready' | 'failed';
+  voiceError?: string;
+  voiceSampleUrl?: string;
 }
 
 export interface SocialChannelItem {

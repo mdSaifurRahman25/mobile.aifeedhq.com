@@ -8,7 +8,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Linking, NativeModules, Platform } from 'react-native';
+import { AppState, Linking, NativeModules, Platform } from 'react-native';
 import {
   API_BASE_URL,
   apiV1Request,
@@ -327,8 +327,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       )}${pollId ? `&pollId=${encodeURIComponent(pollId)}` : ''}`;
 
       let settled = false;
+      const exchangeRef: { promise: Promise<AuthActionResult> | null } = {
+        promise: null,
+      };
       const pollOnce = async (): Promise<AuthActionResult | null> => {
-        if (!pollId) return null;
+        if (exchangeRef.promise) return exchangeRef.promise;
+        if (!pollId || settled) return null;
         const pollRes = await fetch(
           `${API_BASE_URL}/api/v1/auth/google/mobile-poll?pollId=${encodeURIComponent(
             pollId,
@@ -341,19 +345,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } | null;
         const readyCode = pollJson?.data?.code?.trim() || '';
         if (pollJson?.data?.status === 'ready' && readyCode) {
-          settled = true;
           if (pollTimer) {
             clearInterval(pollTimer);
             pollTimer = null;
           }
-          const redeemed = await exchangeMobileOauthCode(readyCode);
-          if (redeemed.ok && Platform.OS === 'ios') {
-            void WebBrowser.dismissBrowser().catch(() => undefined);
+          if (!exchangeRef.promise) {
+            exchangeRef.promise = exchangeMobileOauthCode(readyCode).then((res) => {
+              if (res.ok) {
+                settled = true;
+                if (Platform.OS === 'ios') {
+                  void WebBrowser.dismissBrowser().catch(() => undefined);
+                }
+              }
+              return res;
+            });
           }
-          return redeemed;
+          return exchangeRef.promise;
         }
         return null;
       };
+
+      const appStateSub = AppState.addEventListener('change', (nextState) => {
+        if (nextState === 'active' && !settled) {
+          void pollOnce();
+        }
+      });
 
       if (pollId) {
         pollTimer = setInterval(() => {
@@ -363,10 +379,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }, 1200);
       }
 
-      const result = await WebBrowser.openAuthSessionAsync(startUrl, redirectUrl);
-      if (pollTimer) {
-        clearInterval(pollTimer);
-        pollTimer = null;
+      let result: WebBrowser.WebBrowserAuthSessionResult;
+      try {
+        result = await WebBrowser.openAuthSessionAsync(startUrl, redirectUrl);
+      } finally {
+        if (pollTimer) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+        }
+        appStateSub.remove();
+      }
+
+      if (exchangeRef.promise) {
+        const completed = await exchangeRef.promise;
+        if (completed.ok || completed.error) {
+          return completed;
+        }
       }
 
       if (settled) {
