@@ -466,11 +466,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error: res.errorMessage || 'Registration failed' };
       }
 
-      await captureTokensFromAuthResponse(res.headers, res.data);
       const userObj = res.data?.user as { emailVerified?: boolean } | undefined;
       if (userObj && userObj.emailVerified === false) {
+        await clearAllStoredAuth();
         return { ok: true, requiresEmailVerification: true };
       }
+      await captureTokensFromAuthResponse(res.headers, res.data);
       const loaded = await refreshMe();
       if (!loaded) {
         return { ok: true, requiresEmailVerification: true };

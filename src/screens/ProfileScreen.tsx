@@ -26,9 +26,11 @@ export function ProfileScreen() {
   const { palette, themeMode, setThemeMode } = useTheme();
   const {
     meData,
+    tenants,
     activeTenantId,
     isTenantAdmin,
     isOperator,
+    selectTenant,
     refreshMe,
     createTenant,
     signOut,
@@ -53,7 +55,7 @@ export function ProfileScreen() {
   const fetchData = useCallback(async () => {
     const [profRes, memRes] = await Promise.all([
       apiV1Request<UserProfilePayload>('/api/v1/profile'),
-      activeTenantId
+      activeTenantId && isTenantAdmin
         ? apiV1Request<{ members: TenantMemberItem[] }>(
             `/api/v1/tenants/${encodeURIComponent(activeTenantId)}/members`,
             { tenantId: activeTenantId },
@@ -80,7 +82,7 @@ export function ProfileScreen() {
     if (memRes.ok && memRes.data) {
       setMembers(memRes.data.members);
     }
-  }, [activeTenantId]);
+  }, [activeTenantId, isTenantAdmin]);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -314,6 +316,48 @@ export function ProfileScreen() {
           />
         </View>
 
+        {/* Active Organization Switcher */}
+        {tenants.length > 0 ? (
+          <View
+            style={[
+              styles.panel,
+              { backgroundColor: palette.surface, borderColor: palette.border },
+            ]}
+          >
+            <Text style={[styles.panelTitle, { color: palette.ink }]}>
+              Organizations ({tenants.length})
+            </Text>
+            {tenants.map((t) => {
+              const isCurrent = t.id === activeTenantId;
+              return (
+                <Pressable
+                  key={t.id}
+                  onPress={() => void selectTenant(t.id)}
+                  style={[
+                    styles.memberRow,
+                    {
+                      backgroundColor: isCurrent ? palette.accentSoft : palette.canvas,
+                      borderColor: isCurrent ? palette.accentBorder : palette.border,
+                    },
+                  ]}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.memberName, { color: palette.ink }]}>
+                      {t.name}
+                    </Text>
+                    <Text style={[styles.memberSub, { color: palette.inkMuted }]}>
+                      {t.role === 'TENANT_ADMIN' ? 'Admin' : 'Member'}
+                    </Text>
+                  </View>
+                  <Text style={[styles.memberStatus, { color: palette.accentInk }]}>
+                    {isCurrent ? 'ACTIVE' : 'SWITCH'}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+
         {/* Team & Organizations */}
         <View
           style={[
@@ -322,8 +366,13 @@ export function ProfileScreen() {
           ]}
         >
           <Text style={[styles.panelTitle, { color: palette.ink }]}>
-            Team Members ({members.length})
+            {isTenantAdmin ? `Team Members (${members.length})` : 'Team Access (Member)'}
           </Text>
+          {!isTenantAdmin ? (
+            <Text style={[styles.memberSub, { color: palette.inkSecondary }]}>
+              Only an Organization Admin can view or invite organization team members.
+            </Text>
+          ) : null}
           {members.map((m) => (
             <View
               key={m.id}

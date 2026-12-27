@@ -82,14 +82,14 @@ export function BillingScreen() {
     setNotice(null);
     setError(null);
     try {
-      const provider = currency === 'BDT' ? 'eps' : 'stripe';
+      const provider = currency === 'BDT' ? 'eps' : 'kelviq';
       const res = await apiV1Request<{
         checkoutUrl: string;
         merchantTransactionId: string;
       }>('/api/v1/billing/checkout', {
         method: 'POST',
         tenantId: activeTenantId,
-        body: { planCode, provider, currency },
+        body: { checkoutType: 'subscription', planCode, provider, currency },
       });
       if (!res.ok || !res.data?.checkoutUrl) {
         setError(res.errorMessage || 'Could not initiate checkout');
@@ -102,21 +102,21 @@ export function BillingScreen() {
     }
   }
 
-  async function handleVerifyEps(txId: string) {
+  async function handleVerifyPayment(provider: 'eps' | 'kelviq', txId: string) {
     if (!activeTenantId || !isTenantAdmin) return;
     setVerifyingTx(txId);
     setError(null);
     try {
-      const res = await apiV1Request('/api/v1/billing/eps/verify', {
+      const res = await apiV1Request(`/api/v1/billing/${provider}/verify`, {
         method: 'POST',
         tenantId: activeTenantId,
         body: { merchantTransactionId: txId },
       });
       if (!res.ok) {
-        setError(res.errorMessage || 'Could not verify EPS payment');
+        setError(res.errorMessage || `Could not verify ${provider.toUpperCase()} payment`);
         return;
       }
-      setNotice('EPS payment verified and plan updated.');
+      setNotice(`${provider.toUpperCase()} payment verified and plan updated.`);
       await loadBilling(activeTenantId);
     } finally {
       setVerifyingTx(null);
@@ -185,13 +185,11 @@ export function BillingScreen() {
               label="Monthly Posts"
               used={summary.usage.postsUsed}
               limit={summary.usage.postLimit}
-              unlimited={isSuperAdmin}
             />
             <QuotaBar
               label="Monthly Auto-Replies"
               used={summary.usage.repliesUsed}
               limit={summary.usage.replyLimit}
-              unlimited={isSuperAdmin}
             />
 
             {summary.subscription.hasStripeCustomer && isTenantAdmin ? (
@@ -226,7 +224,7 @@ export function BillingScreen() {
                     { color: active ? '#FFFFFF' : palette.inkSecondary },
                   ]}
                 >
-                  {cur === 'BDT' ? 'BDT (৳) · EPS Gateway' : 'USD ($) · Stripe'}
+                  {cur === 'BDT' ? 'BDT (৳) · EPS Gateway' : 'USD ($) · Kelviq'}
                 </Text>
               </Pressable>
             );
@@ -272,7 +270,7 @@ export function BillingScreen() {
                       ? 'Current Active Plan'
                       : busyPlan === p.code
                         ? 'Opening Checkout...'
-                        : `Upgrade via ${currency === 'BDT' ? 'EPS' : 'Stripe'}`
+                        : `Upgrade via ${currency === 'BDT' ? 'EPS' : 'Kelviq'}`
                   }
                   disabled={current}
                   loading={busyPlan === p.code}
@@ -312,9 +310,16 @@ export function BillingScreen() {
                 </View>
                 <View style={{ alignItems: 'flex-end', gap: 6 }}>
                   <StatusBadge status={tx.status} />
-                  {tx.provider === 'eps' && tx.status !== 'succeeded' && isTenantAdmin ? (
+                  {(tx.provider === 'eps' || tx.provider === 'kelviq') &&
+                  tx.status !== 'succeeded' &&
+                  isTenantAdmin ? (
                     <Pressable
-                      onPress={() => void handleVerifyEps(tx.merchantTransactionId)}
+                      onPress={() =>
+                        void handleVerifyPayment(
+                          tx.provider === 'kelviq' ? 'kelviq' : 'eps',
+                          tx.merchantTransactionId,
+                        )
+                      }
                     >
                       <Text style={[styles.verifyLink, { color: palette.accentInk }]}>
                         {verifyingTx === tx.merchantTransactionId ? 'Checking...' : 'Verify'}

@@ -46,6 +46,8 @@ export interface WorkspaceConfigItem {
   timezone?: string;
   googleSheetId: string;
   googleDocBrainId: string;
+  aiBrainSource?: 'google_doc' | 'in_app';
+  aiBrainText?: string;
   fbPageId: string;
   hasFbPageAccessToken: boolean;
   fbPageAccessTokenPreview: string;
@@ -182,7 +184,7 @@ export interface BillingSummaryPayload {
     tenantId: string;
     planCode: string;
     status: string;
-    provider: 'none' | 'eps' | 'stripe';
+    provider: 'none' | 'eps' | 'kelviq' | 'stripe';
     hasStripeCustomer: boolean;
     currentPeriodStart: string;
     currentPeriodEnd: string;
@@ -199,7 +201,7 @@ export interface BillingSummaryPayload {
   };
   transactions: {
     id: string;
-    provider: 'eps' | 'stripe';
+    provider: 'eps' | 'kelviq' | 'stripe';
     merchantTransactionId: string;
     providerTransactionId?: string;
     planCode: string;
@@ -284,7 +286,7 @@ export interface AdminDiagnosticsPayload {
   }[];
 }
 
-export type AdminTtsProvider = 'edge-tts' | 'fish-audio' | 'elevenlabs';
+export type AdminTtsProvider = 'edge-tts' | 'zeotool' | 'fish-audio' | 'elevenlabs';
 
 export interface AdminImageModelItem {
   id: string;
