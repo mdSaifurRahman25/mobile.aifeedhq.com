@@ -64,6 +64,37 @@ async function readAudioUriAsBase64(uri: string): Promise<{ data: string; mimeTy
   return { data: b64, mimeType: 'audio/m4a' };
 }
 
+function FormattedMobileChatText({ text, color }: { text: string; color: string }) {
+  const lines = text.replace(/\r\n/g, '\n').split('\n');
+  return (
+    <View style={{ gap: 4 }}>
+      {lines.map((rawLine, lineIdx) => {
+        const trimmed = rawLine.trim();
+        if (!trimmed) return <View key={lineIdx} style={{ height: 4 }} />;
+        const normalized = trimmed
+          .replace(/^#{1,6}\s+/, '')
+          .replace(/^\*\s+/, '• ')
+          .replace(/^-\s+/, '• ');
+        const segments = normalized.split(/(\*\*[^*\n]+\*\*)/g);
+        return (
+          <Text key={lineIdx} style={{ fontSize: 13, lineHeight: 19, color }}>
+            {segments.map((seg, segIdx) => {
+              if (seg.startsWith('**') && seg.endsWith('**') && seg.length > 4) {
+                return (
+                  <Text key={segIdx} style={{ fontWeight: '700' }}>
+                    {seg.slice(2, -2)}
+                  </Text>
+                );
+              }
+              return seg.replace(/\*/g, '');
+            })}
+          </Text>
+        );
+      })}
+    </View>
+  );
+}
+
 export function IdeaLabScreen() {
   const { palette } = useTheme();
   const { activeTenantId } = useAuth();
@@ -523,15 +554,10 @@ export function IdeaLabScreen() {
                       VOICE TRANSCRIPT
                     </Text>
                   )}
-                  <Text
-                    style={{
-                      fontSize: 13,
-                      lineHeight: 19,
-                      color: m.role === 'user' ? palette.ctaFg : palette.ink,
-                    }}
-                  >
-                    {m.content}
-                  </Text>
+                  <FormattedMobileChatText
+                    text={m.content}
+                    color={m.role === 'user' ? palette.ctaFg : palette.ink}
+                  />
 
                   {m.critiquePoints?.length > 0 && (
                     <View
