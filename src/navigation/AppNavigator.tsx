@@ -14,6 +14,7 @@ import { BillingScreen } from '../screens/BillingScreen';
 import { ChannelsScreen } from '../screens/ChannelsScreen';
 import { DashboardScreen } from '../screens/DashboardScreen';
 import { InboxScreen } from '../screens/InboxScreen';
+import { IdeaLabScreen } from '../screens/IdeaLabScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { SchedulerScreen } from '../screens/SchedulerScreen';
@@ -75,6 +76,7 @@ function MainTabNavigator() {
             [keyof typeof Ionicons.glyphMap, keyof typeof Ionicons.glyphMap]
           > = {
             Dashboard: ['grid', 'grid-outline'],
+            Ideas: ['mic', 'mic-outline'],
             Posts: ['calendar', 'calendar-outline'],
             Inbox: ['chatbubble-ellipses', 'chatbubble-ellipses-outline'],
             Channels: ['share-social', 'share-social-outline'],
@@ -95,6 +97,7 @@ function MainTabNavigator() {
       })}
     >
       <Tab.Screen name="Dashboard" component={DashboardScreen} />
+      <Tab.Screen name="Ideas" component={IdeaLabScreen} options={{ title: 'Idea Lab' }} />
       <Tab.Screen name="Posts" component={SchedulerScreen} />
       <Tab.Screen name="Inbox" component={InboxScreen} />
       <Tab.Screen name="Channels" component={ChannelsScreen} />

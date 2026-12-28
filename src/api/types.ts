@@ -16,6 +16,81 @@ export type PostType =
   | 'Story'
   | 'Long_Video';
 
+export type IdeaFormat = 'Text' | 'Image' | 'Carousel' | 'Reel' | 'Long_Video';
+export type IdeaResearchTier = 'none' | 'rss' | 'gemini_deep';
+export type IdeaBriefStatus = 'saved' | 'in_studio' | 'queued' | 'published';
+
+export interface IdeaResearchSource {
+  title: string;
+  url: string;
+  source: string;
+  publishedAt?: string;
+  snippet?: string;
+  tier: 'rss' | 'gemini_deep';
+}
+
+export interface IdeaSuggestedAngle {
+  title: string;
+  format: IdeaFormat;
+  hook: string;
+}
+
+export interface IdeaChatMessage {
+  role: 'user' | 'assistant';
+  inputType: 'voice' | 'text';
+  content: string;
+  critiquePoints: string[];
+  suggestedAngles: IdeaSuggestedAngle[];
+  researchTier: IdeaResearchTier;
+  researchSources: IdeaResearchSource[];
+  deepSearchSuggested: boolean;
+  deepSearchReason: string;
+  deepSearchQuery: string;
+  createdAt: string;
+}
+
+export interface IdeaSummaryDraft {
+  title: string;
+  topic: string;
+  hook: string;
+  keyPoints: string[];
+  targetAngle: string;
+  recommendedFormat: IdeaFormat;
+  notes: string;
+  researchSources: IdeaResearchSource[];
+}
+
+export interface IdeaChatSession {
+  _id: string;
+  workspaceId: string;
+  title: string;
+  language: 'bn' | 'en' | 'mixed';
+  messages: IdeaChatMessage[];
+  latestSummaryDraft: IdeaSummaryDraft | null;
+  briefId: string;
+  expiresAt: string;
+  updatedAt: string;
+}
+
+export interface IdeaBrief {
+  _id: string;
+  workspaceId: string;
+  sessionId: string;
+  title: string;
+  topic: string;
+  hook: string;
+  keyPoints: string[];
+  targetAngle: string;
+  recommendedFormat: IdeaFormat;
+  userNotes: string;
+  researchSources: IdeaResearchSource[];
+  status: IdeaBriefStatus;
+  linkedPostLogIds: string[];
+  lastLaunchedPostType?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface TenantSummary {
   id: string;
   name: string;
