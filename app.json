@@ -19,7 +19,13 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -34,6 +40,12 @@
           "microphonePermission": "Allow AIFeedHQ to record your voice ideas for AI content strategy."
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "070ba383-f8c7-4bfe-b55d-35e2efbef25d"
+      }
+    },
+    "owner": "saifur25"
   }
 }
