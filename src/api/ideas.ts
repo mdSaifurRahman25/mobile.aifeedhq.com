@@ -121,6 +121,7 @@ export function launchMobileIdeaBrief(
     channelIds: string[];
     publishNow?: boolean;
     visualMode?: '2d_animation' | 'ai_images' | 'hybrid' | '3d_presenter';
+    idempotencyKey?: string;
   },
 ): Promise<
   ApiResult<{

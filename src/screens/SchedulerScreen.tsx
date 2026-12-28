@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -63,6 +64,7 @@ export function SchedulerScreen() {
   const [presetMinutes, setPresetMinutes] = useState<number>(0);
 
   const [loading, setLoading] = useState(false);
+  const submitLockRef = useRef(false);
   const [submitting, setSubmitting] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [loadingSheet, setLoadingSheet] = useState(false);
@@ -152,7 +154,8 @@ export function SchedulerScreen() {
       setError('Enter a post topic.');
       return;
     }
-
+    if (submitLockRef.current) return;
+    submitLockRef.current = true;
     setSubmitting(true);
     setNotice(null);
     setError(null);
@@ -172,6 +175,7 @@ export function SchedulerScreen() {
           topic: topic.trim(),
           caption: caption.trim() || undefined,
           mediaUrl: mediaUrl.trim() || undefined,
+          idempotencyKey: `mob-sched-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
           scheduledTime: scheduledIso,
         },
       });
@@ -186,8 +190,82 @@ export function SchedulerScreen() {
       setNotice(`Queued ${res.data.job.postType} post (${res.data.job.postId}).`);
       await loadWorkspaceData(activeTenantId, selectedWsId);
     } finally {
+      submitLockRef.current = false;
       setSubmitting(false);
     }
+  }
+
+  function confirmDeletePostLog(log: PostLogItem) {
+    Alert.alert(
+      'Delete Post?',
+      `Remove "${log.topic}" from queue? Unused credits for unrendered queued videos are refunded automatically.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              if (!activeTenantId) return;
+              setError(null);
+              const res = await apiV1Request<{ deleted: boolean; refundedCredits?: number }>(
+                `/api/v1/posts/${encodeURIComponent(log._id)}`,
+                { method: 'DELETE', tenantId: activeTenantId },
+              );
+              if (!res.ok) {
+                setError(res.errorMessage || 'Could not delete post');
+                return;
+              }
+              setNotice(
+                res.data?.refundedCredits
+                  ? `Deleted post and refunded ${res.data.refundedCredits} credit(s).`
+                  : 'Deleted post from queue.',
+              );
+              await loadWorkspaceData(activeTenantId, selectedWsId);
+            })();
+          },
+        },
+      ],
+    );
+  }
+
+  function confirmClearAllQueued() {
+    if (!selectedWsId) return;
+    Alert.alert(
+      'Clear All Queued Posts?',
+      'Remove all QUEUED posts for this workspace? Published posts stay untouched and unrendered video credits are refunded.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Clear All',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              if (!activeTenantId) return;
+              setError(null);
+              const res = await apiV1Request<{ deletedCount: number; refundedCredits: number }>(
+                '/api/v1/posts/bulk-delete',
+                {
+                  method: 'POST',
+                  tenantId: activeTenantId,
+                  body: { workspaceId: selectedWsId, statusFilter: 'QUEUED' },
+                },
+              );
+              if (!res.ok || !res.data) {
+                setError(res.errorMessage || 'Failed to clear queued posts');
+                return;
+              }
+              setNotice(
+                res.data.refundedCredits > 0
+                  ? `Cleared ${res.data.deletedCount} queued post(s) and refunded ${res.data.refundedCredits} credit(s).`
+                  : `Cleared ${res.data.deletedCount} queued post(s).`,
+              );
+              await loadWorkspaceData(activeTenantId, selectedWsId);
+            })();
+          },
+        },
+      ],
+    );
   }
 
   async function handleSyncSheet() {
@@ -454,10 +532,10 @@ export function SchedulerScreen() {
                 autoCapitalize="none"
               />
               <Field
-                label="Caption (Optional — AI generates from Doc Brain if blank)"
+                label="Caption (Optional — AI generates from AI Brain if blank)"
                 value={caption}
                 onChangeText={setCaption}
-                placeholder="Leave blank to use your live Google Doc AI Brain..."
+                placeholder="Leave blank to use your workspace AI Brain..."
                 multiline
               />
 
@@ -514,9 +592,28 @@ export function SchedulerScreen() {
             { backgroundColor: palette.surface, borderColor: palette.border },
           ]}
         >
-          <Text style={[styles.panelTitle, { color: palette.ink }]}>
-            Post Delivery Logs ({filteredLogs.length})
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <Text style={[styles.panelTitle, { color: palette.ink }]}>
+              Post Delivery Logs ({filteredLogs.length})
+            </Text>
+            {postLogs.some((l) => l.status === 'QUEUED') && (
+              <Pressable
+                onPress={confirmClearAllQueued}
+                style={{
+                  borderRadius: 8,
+                  borderWidth: 1,
+                  borderColor: palette.dangerBorder,
+                  backgroundColor: palette.dangerBg,
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                }}
+              >
+                <Text style={{ fontSize: 11.5, fontWeight: '700', color: palette.dangerText }}>
+                  Clear Queued
+                </Text>
+              </Pressable>
+            )}
+          </View>
 
           <ScrollView
             horizontal
@@ -581,7 +678,29 @@ export function SchedulerScreen() {
                     </Text>
                   ) : null}
                 </View>
-                <StatusBadge status={log.status} />
+                <View style={{ alignItems: 'flex-end', gap: 6 }}>
+                  <StatusBadge status={log.status} />
+                  {(log.status === 'QUEUED' || log.status === 'Failed') && (
+                    <Pressable
+                      onPress={(e) => {
+                        e.stopPropagation?.();
+                        confirmDeletePostLog(log);
+                      }}
+                      style={{
+                        borderRadius: 6,
+                        borderWidth: 1,
+                        borderColor: palette.dangerBorder,
+                        backgroundColor: palette.dangerBg,
+                        paddingHorizontal: 8,
+                        paddingVertical: 4,
+                      }}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: palette.dangerText }}>
+                        Delete
+                      </Text>
+                    </Pressable>
+                  )}
+                </View>
               </Pressable>
             ))
           )}

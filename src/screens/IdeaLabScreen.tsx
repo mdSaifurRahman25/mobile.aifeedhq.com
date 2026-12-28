@@ -8,7 +8,7 @@ import {
 } from 'expo-audio';
 import { File } from 'expo-file-system';
 import * as WebBrowser from 'expo-web-browser';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -138,6 +138,9 @@ export function IdeaLabScreen() {
   const [launchFormat, setLaunchFormat] = useState<IdeaFormat>('Reel');
   const [launchChannels, setLaunchChannels] = useState<string[]>([]);
   const [launching, setLaunching] = useState(false);
+
+  const saveBriefLockRef = useRef(false);
+  const launchLockRef = useRef(false);
 
   const loadData = useCallback(
     async (explicitWsId?: string) => {
@@ -282,30 +285,37 @@ export function IdeaLabScreen() {
   }
 
   async function handleSaveBrief() {
-    if (!activeTenantId || !workspaceId || !draftEdit) return;
+    if (!activeTenantId || !workspaceId || !draftEdit || saveBriefLockRef.current) return;
+    saveBriefLockRef.current = true;
     setSavingBrief(true);
     setError(null);
-    const res = await saveMobileIdeaBrief(activeTenantId, {
-      workspaceId,
-      sessionId: activeSession?._id,
-      title: draftEdit.title,
-      topic: draftEdit.topic,
-      hook: draftEdit.hook,
-      keyPoints: draftEdit.keyPoints,
-      targetAngle: draftEdit.targetAngle,
-      recommendedFormat: draftEdit.recommendedFormat,
-      userNotes: draftEdit.notes,
-      researchSources: draftEdit.researchSources,
-    });
-    setSavingBrief(false);
+    try {
+      const res = await saveMobileIdeaBrief(activeTenantId, {
+        workspaceId,
+        sessionId: activeSession?._id,
+        title: draftEdit.title,
+        topic: draftEdit.topic,
+        hook: draftEdit.hook,
+        keyPoints: draftEdit.keyPoints,
+        targetAngle: draftEdit.targetAngle,
+        recommendedFormat: draftEdit.recommendedFormat,
+        userNotes: draftEdit.notes,
+        researchSources: draftEdit.researchSources,
+      });
 
-    if (!res.ok || !res.data) {
-      setError(res.errorMessage || 'Failed to save summary.');
-      return;
+      if (!res.ok || !res.data) {
+        setError(res.errorMessage || 'Failed to save summary.');
+        return;
+      }
+      const saved = res.data.brief;
+      setBriefs((prev) => [saved, ...prev.filter((b) => b._id !== saved._id)]);
+      setActiveSession(null);
+      setDraftEdit(null);
+      setNotice('Summary saved! Synced to Desktop & Mobile Idea Bank.');
+    } finally {
+      saveBriefLockRef.current = false;
+      setSavingBrief(false);
     }
-    const saved = res.data.brief;
-    setBriefs((prev) => [saved, ...prev.filter((b) => b._id !== saved._id)]);
-    setNotice('Summary saved! Synced to Desktop & Mobile Idea Bank.');
   }
 
   async function handleSaveEditedBrief() {
@@ -333,27 +343,34 @@ export function IdeaLabScreen() {
   }
 
   async function handleInstantQueue() {
-    if (!activeTenantId || !launchBrief) return;
+    if (!activeTenantId || !launchBrief || launchLockRef.current) return;
     if (launchChannels.length === 0) {
       setError('Select at least one connected channel.');
       return;
     }
+    launchLockRef.current = true;
     setLaunching(true);
-    const res = await launchMobileIdeaBrief(activeTenantId, launchBrief._id, {
-      format: launchFormat,
-      channelIds: launchChannels,
-      publishNow: true,
-    });
-    setLaunching(false);
-    if (!res.ok || !res.data) {
-      setError(res.errorMessage || 'Failed to queue content.');
-      return;
+    try {
+      const res = await launchMobileIdeaBrief(activeTenantId, launchBrief._id, {
+        format: launchFormat,
+        channelIds: launchChannels,
+        publishNow: true,
+        idempotencyKey: `mob-idea-launch-${launchBrief._id}-${Date.now()}`,
+      });
+      if (!res.ok || !res.data) {
+        setError(res.errorMessage || 'Failed to queue content.');
+        return;
+      }
+      setBriefs((prev) => prev.map((b) => (b._id === launchBrief._id ? res.data!.brief : b)));
+      setLaunchBrief(null);
+      setLaunchChannels([]);
+      setNotice(
+        `Queued ${res.data.queuedCount} ${res.data.postType} job(s)! Credits: ${res.data.creditsCharged}.`,
+      );
+    } finally {
+      launchLockRef.current = false;
+      setLaunching(false);
     }
-    setBriefs((prev) => prev.map((b) => (b._id === launchBrief._id ? res.data!.brief : b)));
-    setLaunchBrief(null);
-    setNotice(
-      `Queued ${res.data.queuedCount} ${res.data.postType} job(s)! Credits: ${res.data.creditsCharged}.`,
-    );
   }
 
   const wsChannels = channels.filter(
