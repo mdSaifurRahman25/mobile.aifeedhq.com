@@ -18,7 +18,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
 
       - name: Setup Expo & EAS CLI
@@ -37,6 +37,7 @@ jobs:
 
       - name: Publish OTA update to preview branch
         env:
+          CI: '1'
           EXPO_PUBLIC_API_URL: https://api.aifeedhq.com
         run: |
           eas update --branch preview --environment preview --message "${{ github.sha }} OTA update" --non-interactive
