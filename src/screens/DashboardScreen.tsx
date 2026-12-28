@@ -400,10 +400,12 @@ const styles = StyleSheet.create({
   },
   panelHead: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
   },
-  panelTitle: { fontSize: 15.5, fontWeight: '700' },
+  panelTitle: { fontSize: 15.5, fontWeight: '700', flexShrink: 1 },
   panelSub: { fontSize: 12 },
   emptyText: { fontSize: 13.5 },
   logRow: {

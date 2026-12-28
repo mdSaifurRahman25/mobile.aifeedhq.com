@@ -8,6 +8,7 @@ import {
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import React from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../auth/AuthContext';
 import { AdminScreen } from '../screens/AdminScreen';
 import { BillingScreen } from '../screens/BillingScreen';
@@ -55,6 +56,8 @@ function AccountStackNavigator() {
 
 function MainTabNavigator() {
   const { palette } = useTheme();
+  const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(insets.bottom, 12);
 
   return (
     <Tab.Navigator
@@ -63,13 +66,13 @@ function MainTabNavigator() {
         tabBarStyle: {
           backgroundColor: palette.surface,
           borderTopColor: palette.border,
-          height: 64,
-          paddingBottom: 8,
+          height: 58 + bottomInset,
+          paddingBottom: bottomInset,
           paddingTop: 6,
         },
         tabBarActiveTintColor: palette.accentInk,
         tabBarInactiveTintColor: palette.inkMuted,
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+        tabBarLabelStyle: { fontSize: 10, fontWeight: '600' },
         tabBarIcon: ({ color, size, focused }) => {
           const iconMap: Record<
             string,
@@ -96,8 +99,8 @@ function MainTabNavigator() {
         },
       })}
     >
-      <Tab.Screen name="Dashboard" component={DashboardScreen} />
-      <Tab.Screen name="Ideas" component={IdeaLabScreen} options={{ title: 'Idea Lab' }} />
+      <Tab.Screen name="Dashboard" component={DashboardScreen} options={{ title: 'Home' }} />
+      <Tab.Screen name="Ideas" component={IdeaLabScreen} options={{ title: 'Ideas' }} />
       <Tab.Screen name="Posts" component={SchedulerScreen} />
       <Tab.Screen name="Inbox" component={InboxScreen} />
       <Tab.Screen name="Channels" component={ChannelsScreen} />

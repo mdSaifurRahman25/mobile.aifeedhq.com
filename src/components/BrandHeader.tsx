@@ -170,8 +170,9 @@ const styles = StyleSheet.create({
   },
   brandRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
   logoDot: {
     width: 24,
@@ -181,9 +182,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   title: {
-    fontSize: 17,
+    fontSize: 15.5,
     fontWeight: '700',
-    flexShrink: 1,
   },
   roleTag: {
     borderWidth: 1,
@@ -205,7 +205,7 @@ const styles = StyleSheet.create({
   },
   orgBtn: {
     minHeight: 40,
-    maxWidth: 138,
+    maxWidth: 118,
     borderWidth: 1,
     borderRadius: 10,
     paddingHorizontal: 10,
