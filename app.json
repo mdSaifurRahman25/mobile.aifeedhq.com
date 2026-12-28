@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "AIFeedHQ",
-    "slug": "aifeedhq-mobile",
+    "slug": "ai-feed-hq",
     "scheme": "aifeedhq",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -41,17 +41,17 @@
         }
       ]
     ],
-    "extra": {
-      "eas": {
-        "projectId": "070ba383-f8c7-4bfe-b55d-35e2efbef25d"
-      }
-    },
-    "owner": "saifur25",
+    "owner": "serp-thinkers",
     "runtimeVersion": {
       "policy": "appVersion"
     },
+    "extra": {
+      "eas": {
+        "projectId": "0f333aaa-a054-4d36-bd54-0b6c98945b39"
+      }
+    },
     "updates": {
-      "url": "https://u.expo.dev/070ba383-f8c7-4bfe-b55d-35e2efbef25d"
+      "url": "https://u.expo.dev/0f333aaa-a054-4d36-bd54-0b6c98945b39"
     }
   }
 }
