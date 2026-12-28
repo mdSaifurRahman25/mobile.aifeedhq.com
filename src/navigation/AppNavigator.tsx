@@ -1,5 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import {
+  BottomTabBar,
+  BottomTabBarProps,
+  createBottomTabNavigator,
+} from '@react-navigation/bottom-tabs';
 import {
   DarkTheme,
   DefaultTheme,
@@ -7,7 +11,7 @@ import {
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import React from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../auth/AuthContext';
 import { AdminScreen } from '../screens/AdminScreen';
@@ -54,20 +58,43 @@ function AccountStackNavigator() {
   );
 }
 
-function MainTabNavigator() {
+function SafeBottomTabBar(props: BottomTabBarProps) {
   const { palette } = useTheme();
   const insets = useSafeAreaInsets();
-  const bottomInset = Math.max(insets.bottom, 12);
+  const bottomInset = Math.max(
+    insets.bottom,
+    Platform.OS === 'android' ? 16 : 10,
+  );
+
+  return (
+    <View
+      style={{
+        backgroundColor: palette.surface,
+        borderTopWidth: 1,
+        borderTopColor: palette.border,
+        paddingBottom: bottomInset,
+      }}
+    >
+      <BottomTabBar {...props} />
+    </View>
+  );
+}
+
+function MainTabNavigator() {
+  const { palette } = useTheme();
 
   return (
     <Tab.Navigator
+      safeAreaInsets={{ bottom: 0 }}
+      tabBar={(props) => <SafeBottomTabBar {...props} />}
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarStyle: {
           backgroundColor: palette.surface,
-          borderTopColor: palette.border,
-          height: 58 + bottomInset,
-          paddingBottom: bottomInset,
+          borderTopWidth: 0,
+          elevation: 0,
+          height: 60,
+          paddingBottom: 6,
           paddingTop: 6,
         },
         tabBarActiveTintColor: palette.accentInk,

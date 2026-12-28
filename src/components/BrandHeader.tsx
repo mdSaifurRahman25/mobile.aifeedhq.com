@@ -36,7 +36,7 @@ export function BrandHeader({
         { backgroundColor: palette.surface, borderBottomColor: palette.border },
       ]}
     >
-      <View style={styles.left}>
+      <View style={styles.topRow}>
         <View style={styles.brandRow}>
           <View style={[styles.logoDot, { backgroundColor: palette.ctaBg }]}>
             <Ionicons name="sparkles" size={14} color="#FFFFFF" />
@@ -60,28 +60,6 @@ export function BrandHeader({
             </View>
           ) : null}
         </View>
-        {subtitle ? (
-          <Text style={[styles.subtitle, { color: palette.inkMuted }]} numberOfLines={1}>
-            {subtitle}
-          </Text>
-        ) : null}
-      </View>
-
-      <View style={styles.actions}>
-        {tenants.length > 0 ? (
-          <Pressable
-            onPress={() => setOrgModalOpen(true)}
-            style={[
-              styles.orgBtn,
-              { backgroundColor: palette.canvas, borderColor: palette.border },
-            ]}
-          >
-            <Text style={[styles.orgText, { color: palette.ink }]} numberOfLines={1}>
-              {activeTenant?.name || 'Organization'}
-            </Text>
-            <Ionicons name="chevron-down" size={14} color={palette.inkMuted} />
-          </Pressable>
-        ) : null}
 
         <Pressable
           onPress={cycleThemeMode}
@@ -94,6 +72,33 @@ export function BrandHeader({
           <Ionicons name={themeIcon} size={18} color={palette.ink} />
         </Pressable>
       </View>
+
+      {subtitle || tenants.length > 0 ? (
+        <View style={styles.metaRow}>
+          {subtitle ? (
+            <Text style={[styles.subtitle, { color: palette.inkMuted }]} numberOfLines={1}>
+              {subtitle}
+            </Text>
+          ) : (
+            <View style={{ flex: 1 }} />
+          )}
+
+          {tenants.length > 0 ? (
+            <Pressable
+              onPress={() => setOrgModalOpen(true)}
+              style={[
+                styles.orgBtn,
+                { backgroundColor: palette.canvas, borderColor: palette.border },
+              ]}
+            >
+              <Text style={[styles.orgText, { color: palette.ink }]} numberOfLines={1}>
+                {activeTenant?.name || 'Organization'}
+              </Text>
+              <Ionicons name="chevron-down" size={14} color={palette.inkMuted} />
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
 
       <Modal
         visible={orgModalOpen}
@@ -156,23 +161,29 @@ export function BrandHeader({
 
 const styles = StyleSheet.create({
   bar: {
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+  },
+  topRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
   },
-  left: {
-    flex: 1,
-    gap: 2,
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
   },
   brandRow: {
+    flex: 1,
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 6,
+    gap: 7,
   },
   logoDot: {
     width: 24,
@@ -182,8 +193,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   title: {
-    fontSize: 15.5,
+    fontSize: 16.5,
     fontWeight: '700',
+    flexShrink: 1,
   },
   roleTag: {
     borderWidth: 1,
@@ -196,16 +208,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   subtitle: {
+    flex: 1,
     fontSize: 12,
   },
-  actions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
   orgBtn: {
-    minHeight: 40,
-    maxWidth: 118,
+    minHeight: 36,
+    maxWidth: 185,
     borderWidth: 1,
     borderRadius: 10,
     paddingHorizontal: 10,
@@ -219,8 +227,8 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   iconBtn: {
-    minHeight: 40,
-    minWidth: 40,
+    minHeight: 38,
+    minWidth: 38,
     borderWidth: 1,
     borderRadius: 10,
     alignItems: 'center',

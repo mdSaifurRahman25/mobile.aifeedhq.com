@@ -1,4 +1,5 @@
 import { useNavigation } from '@react-navigation/native';
+import * as Updates from 'expo-updates';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Pressable,
@@ -49,6 +50,7 @@ export function ProfileScreen() {
   const [saving, setSaving] = useState(false);
   const [inviting, setInviting] = useState(false);
   const [creatingOrg, setCreatingOrg] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -170,6 +172,36 @@ export function ProfileScreen() {
       setNotice('New organization created and activated.');
     } finally {
       setCreatingOrg(false);
+    }
+  }
+
+  async function handleCheckAppUpdate() {
+    setNotice(null);
+    setError(null);
+    if (__DEV__ || !Updates.isEnabled) {
+      setNotice('OTA update check runs in compiled preview/production builds.');
+      return;
+    }
+    setCheckingUpdate(true);
+    try {
+      const check = await Updates.checkForUpdateAsync();
+      if (!check.isAvailable) {
+        setNotice(
+          `Already on latest update (${Updates.updateId ? Updates.updateId.slice(0, 8) : 'embedded'}).`,
+        );
+        return;
+      }
+      const fetched = await Updates.fetchUpdateAsync();
+      if (fetched.isNew) {
+        setNotice('Update downloaded — reloading app...');
+        await Updates.reloadAsync();
+      } else {
+        setNotice('Latest update bundle is already active.');
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to check for updates');
+    } finally {
+      setCheckingUpdate(false);
     }
   }
 
@@ -426,6 +458,28 @@ export function ProfileScreen() {
             variant="secondary"
             loading={creatingOrg}
             onPress={() => void handleCreateOrg()}
+          />
+        </View>
+
+        {/* App Build & OTA Updates */}
+        <View
+          style={[
+            styles.panel,
+            { backgroundColor: palette.surface, borderColor: palette.border },
+          ]}
+        >
+          <Text style={[styles.panelTitle, { color: palette.ink }]}>
+            App Updates &amp; Version
+          </Text>
+          <Text style={[styles.memberSub, { color: palette.inkMuted }]}>
+            Channel: {Updates.channel || 'preview'} · Runtime: {Updates.runtimeVersion || '1.0.0'} · Build:{' '}
+            {Updates.updateId ? Updates.updateId.slice(0, 8) : 'embedded'}
+          </Text>
+          <PrimaryButton
+            title={checkingUpdate ? 'Checking for Updates...' : 'Check & Apply App Update'}
+            variant="secondary"
+            loading={checkingUpdate}
+            onPress={() => void handleCheckAppUpdate()}
           />
         </View>
 
