@@ -144,8 +144,9 @@ export function BillingScreen() {
       edges={['top']}
     >
       <BrandHeader
-        title="Billing & Quota"
-        subtitle="EPS (BDT) & Stripe (USD) Subscriptions"
+        title="Billing & Credits"
+        subtitle="Subscription plans, monthly quota & wallet"
+        showBack
       />
 
       <ScrollView
@@ -224,7 +225,7 @@ export function BillingScreen() {
                     { color: active ? '#FFFFFF' : palette.inkSecondary },
                   ]}
                 >
-                  {cur === 'BDT' ? 'BDT (৳) · EPS Gateway' : 'USD ($) · Kelviq'}
+                  {cur === 'BDT' ? 'BDT (৳)' : 'USD ($)'}
                 </Text>
               </Pressable>
             );

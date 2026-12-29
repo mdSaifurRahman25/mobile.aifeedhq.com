@@ -26,9 +26,9 @@ function formatUsd(val: number): string {
 
 /**
  * Super Admin AI Control Center for mobile:
- * - 5-Package 1-Click Runware Image/Reel Switcher
+ * - Image/Reel Model Switcher
  * - 30-Day API Generation Cost Report
- * - Bangladeshi Voiceover Switcher (Edge-TTS + Fish Audio + ElevenLabs) + Voice Test
+ * - Voiceover Switcher (Edge-TTS · Kokoro-82M · ZeoTool · ElevenLabs) + Voice Test
  * - Bengali / English Overlay & Reel Fonts
  */
 export function AdminAiControlsCard() {
@@ -45,11 +45,10 @@ export function AdminAiControlsCard() {
 
   const [ttsProvider, setTtsProvider] = useState<AdminTtsProvider>('edge-tts');
   const [ttsEdgeVoice, setTtsEdgeVoice] = useState('bn-BD-PradeepNeural');
-  const [ttsFishAudioVoiceId, setTtsFishAudioVoiceId] = useState('');
-  const [ttsFishAudioModel, setTtsFishAudioModel] = useState('s2.1-pro');
+  const [ttsKokoroVoice, setTtsKokoroVoice] = useState('af_heart');
   const [ttsElevenLabsVoiceId, setTtsElevenLabsVoiceId] = useState('');
   const [ttsElevenLabsModelId, setTtsElevenLabsModelId] = useState('eleven_v3');
-  const [fishConfigured, setFishConfigured] = useState(false);
+  const [zeotoolConfigured, setZeotoolConfigured] = useState(false);
   const [elevenConfigured, setElevenConfigured] = useState(false);
 
   const [costs, setCosts] = useState<AdminCostSummaryPayload['costs'] | null>(null);
@@ -71,11 +70,10 @@ export function AdminAiControlsCard() {
     setEnglishFont(s.englishOverlayFont || '');
     setTtsProvider(s.ttsProvider || 'edge-tts');
     setTtsEdgeVoice(s.ttsEdgeVoice || 'bn-BD-PradeepNeural');
-    setTtsFishAudioVoiceId(s.ttsFishAudioVoiceId || '');
-    setTtsFishAudioModel(s.ttsFishAudioModel || 's2.1-pro');
+    setTtsKokoroVoice(s.ttsKokoroVoice || 'af_heart');
     setTtsElevenLabsVoiceId(s.ttsElevenLabsVoiceId || '');
     setTtsElevenLabsModelId(s.ttsElevenLabsModelId || 'eleven_v3');
-    setFishConfigured(Boolean(s.fishAudioApiKeyConfigured));
+    setZeotoolConfigured(Boolean(s.zeotoolApiKeyConfigured));
     setElevenConfigured(Boolean(s.elevenLabsApiKeyConfigured));
   }, []);
 
@@ -109,6 +107,7 @@ export function AdminAiControlsCard() {
     imageModels?: AdminImageModelItem[];
     ttsProvider?: AdminTtsProvider;
     ttsEdgeVoice?: string;
+    ttsKokoroVoice?: string;
   }) {
     return {
       imageModels: overrides?.imageModels ?? imageModels,
@@ -117,8 +116,7 @@ export function AdminAiControlsCard() {
       englishOverlayFont: englishFont.trim(),
       ttsProvider: overrides?.ttsProvider ?? ttsProvider,
       ttsEdgeVoice: (overrides?.ttsEdgeVoice ?? ttsEdgeVoice).trim() || 'bn-BD-PradeepNeural',
-      ttsFishAudioVoiceId: ttsFishAudioVoiceId.trim(),
-      ttsFishAudioModel: ttsFishAudioModel.trim() || 's2.1-pro',
+      ttsKokoroVoice: (overrides?.ttsKokoroVoice ?? ttsKokoroVoice).trim() || 'af_heart',
       ttsElevenLabsVoiceId: ttsElevenLabsVoiceId.trim(),
       ttsElevenLabsModelId: ttsElevenLabsModelId.trim() || 'eleven_v3',
     };
@@ -174,9 +172,15 @@ export function AdminAiControlsCard() {
     try {
       const nextEdgeVoice =
         preset.provider === 'edge-tts' ? preset.id : ttsEdgeVoice || 'bn-BD-PradeepNeural';
+      const nextKokoroVoice =
+        preset.provider === 'kokoro' ? preset.id : ttsKokoroVoice || 'af_heart';
       const res = await apiV1Request<AiPlatformSettingsPayload>('/api/v1/admin/settings/ai', {
         method: 'PUT',
-        body: buildPayload({ ttsProvider: preset.provider, ttsEdgeVoice: nextEdgeVoice }),
+        body: buildPayload({
+          ttsProvider: preset.provider,
+          ttsEdgeVoice: nextEdgeVoice,
+          ttsKokoroVoice: nextKokoroVoice,
+        }),
       });
       if (!res.ok || !res.data?.settings) {
         setError(res.errorMessage || 'Failed to switch voiceover preset');
@@ -225,8 +229,7 @@ export function AdminAiControlsCard() {
           text: 'আসসালামু আলাইকুম, দ্য ওয়েলথ ব্লুপ্রিন্ট থেকে স্মার্ট ফাইন্যান্স টিপসে স্বাগতম।',
           ttsProvider,
           ttsEdgeVoice: ttsEdgeVoice.trim() || 'bn-BD-PradeepNeural',
-          ttsFishAudioVoiceId: ttsFishAudioVoiceId.trim(),
-          ttsFishAudioModel: ttsFishAudioModel.trim() || 's2.1-pro',
+          ttsKokoroVoice: ttsKokoroVoice.trim() || 'af_heart',
           ttsElevenLabsVoiceId: ttsElevenLabsVoiceId.trim(),
           ttsElevenLabsModelId: ttsElevenLabsModelId.trim() || 'eleven_v3',
         },
@@ -422,13 +425,15 @@ export function AdminAiControlsCard() {
           {ttsPresets.length > 0 ? (
             <View style={styles.stackSm}>
               <Text style={[styles.subHeading, { color: palette.ink }]}>
-                Voiceover Switcher (Edge-TTS · Fish Audio · ElevenLabs)
+                Voiceover Switcher (Edge-TTS · Kokoro-82M · ZeoTool · ElevenLabs)
               </Text>
               {ttsPresets.map((preset) => {
                 const isActive =
                   preset.provider === 'edge-tts'
                     ? ttsProvider === 'edge-tts' && ttsEdgeVoice === preset.id
-                    : ttsProvider === preset.provider;
+                    : preset.provider === 'kokoro'
+                      ? ttsProvider === 'kokoro' && ttsKokoroVoice === preset.id
+                      : ttsProvider === preset.provider;
                 const isBusy = busyId === preset.id;
                 return (
                   <View
@@ -483,14 +488,14 @@ export function AdminAiControlsCard() {
                 ]}
               >
                 <Text style={[styles.meta, { color: palette.inkSecondary }]}>
-                  Env Keys — Fish Audio:{' '}
+                  Env Keys — ZeoTool:{' '}
                   <Text
                     style={{
                       fontWeight: '700',
-                      color: fishConfigured ? palette.successText : palette.warnText,
+                      color: zeotoolConfigured ? palette.successText : palette.warnText,
                     }}
                   >
-                    {fishConfigured ? 'Connected' : 'Missing'}
+                    {zeotoolConfigured ? 'Connected' : 'Missing'}
                   </Text>{' '}
                   · ElevenLabs:{' '}
                   <Text
@@ -504,17 +509,10 @@ export function AdminAiControlsCard() {
                 </Text>
 
                 <Field
-                  label="Fish Audio Reference / Clone Voice ID"
-                  value={ttsFishAudioVoiceId}
-                  onChangeText={setTtsFishAudioVoiceId}
-                  placeholder="753bdb3e68de4e02b0ec0070616149ae"
-                  autoCapitalize="none"
-                />
-                <Field
-                  label="Fish Audio Model Header (s2.1-pro-free or s2.1-pro)"
-                  value={ttsFishAudioModel}
-                  onChangeText={setTtsFishAudioModel}
-                  placeholder="s2.1-pro-free"
+                  label="Kokoro-82M Neural Voice (English/Intl)"
+                  value={ttsKokoroVoice}
+                  onChangeText={setTtsKokoroVoice}
+                  placeholder="af_heart"
                   autoCapitalize="none"
                 />
                 <Field

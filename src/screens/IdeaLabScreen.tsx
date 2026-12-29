@@ -136,6 +136,9 @@ export function IdeaLabScreen() {
   // Instant Create & Queue Modal
   const [launchBrief, setLaunchBrief] = useState<IdeaBrief | null>(null);
   const [launchFormat, setLaunchFormat] = useState<IdeaFormat>('Reel');
+  const [launchVisualMode, setLaunchVisualMode] = useState<'hyperframes_motion' | '2d_animation'>(
+    'hyperframes_motion',
+  );
   const [launchChannels, setLaunchChannels] = useState<string[]>([]);
   const [launching, setLaunching] = useState(false);
 
@@ -355,6 +358,9 @@ export function IdeaLabScreen() {
         format: launchFormat,
         channelIds: launchChannels,
         publishNow: true,
+        ...(launchFormat === 'Reel' || launchFormat === 'Long_Video'
+          ? { visualMode: launchVisualMode }
+          : {}),
         idempotencyKey: `mob-idea-launch-${launchBrief._id}-${Date.now()}`,
       });
       if (!res.ok || !res.data) {
@@ -381,7 +387,7 @@ export function IdeaLabScreen() {
     <SafeAreaView style={[styles.safe, { backgroundColor: palette.canvas }]} edges={['top']}>
       <BrandHeader
         title="Idea Lab"
-        subtitle={`Credits: ${creditBalance ?? '—'} · Chat & RSS: FREE · Deep Search: 1c`}
+        subtitle={`Wallet: ${creditBalance ?? '—'} Credits · Voice & Content Briefs`}
       />
 
       {/* Top Mode Switcher */}
@@ -550,7 +556,7 @@ export function IdeaLabScreen() {
                   Tap Voice to Discuss Any Idea
                 </Text>
                 <Text style={[styles.mutedText, { color: palette.inkMuted }]}>
-                  Speak naturally in Bengali or English. AI checks Google News RSS ($0), points out weak claims, and offers 1-Credit Deep Google Search when needed.
+                  Speak naturally in Bengali or English. Verify live facts and launch content briefs straight to Studio.
                 </Text>
               </View>
             ) : (
@@ -598,8 +604,8 @@ export function IdeaLabScreen() {
                     <View style={styles.sourcesBox}>
                       <Text style={{ fontSize: 11, fontWeight: '700', color: palette.inkMuted }}>
                         {m.researchTier === 'gemini_deep'
-                          ? 'Deep Google Search (1 Credit):'
-                          : 'Google News RSS ($0 Free):'}
+                          ? 'Verified Deep Web Research (1 Credit):'
+                          : 'Live News Sources:'}
                       </Text>
                       {m.researchSources.slice(0, 3).map((src, si) => (
                         <Pressable
@@ -713,7 +719,7 @@ export function IdeaLabScreen() {
                   onPress={() =>
                     setDeepSearchModal({
                       open: true,
-                      reason: 'Verify multi-source web facts via Gemini Google Search Grounding.',
+                      reason: 'Run multi-source live web research for verified facts.',
                       query: inputText.trim() || activeSession?.title || '',
                     })
                   }
@@ -724,7 +730,7 @@ export function IdeaLabScreen() {
                 >
                   <Ionicons name="search" size={14} color={palette.accentInk} />
                   <Text style={{ fontSize: 12, fontWeight: '600', color: palette.accentInk }}>
-                    Verify with Deep Google Search (1 Credit)
+                    Verify with Deep Web Research (1 Credit)
                   </Text>
                 </Pressable>
               )}
@@ -850,7 +856,7 @@ export function IdeaLabScreen() {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: palette.surface }]}>
             <Text style={[styles.cardTitle, { color: palette.ink }]}>
-              Confirm Deep Google Search (1 Credit)
+              Confirm Deep Web Research (1 Credit)
             </Text>
             <Text style={{ fontSize: 12, color: palette.inkSecondary, marginTop: 6 }}>
               {deepSearchModal.reason}
@@ -864,14 +870,14 @@ export function IdeaLabScreen() {
               ]}
             />
             <Text style={{ fontSize: 11, color: palette.inkMuted, marginTop: 4 }}>
-              Runs verified Gemini Google Search Grounding (auto-refunds 1 credit if provider fails).
+              Uses verified live web search (auto-refunds 1 credit if unavailable).
             </Text>
             <View style={styles.modalActions}>
               <Pressable
                 onPress={() => setDeepSearchModal({ open: false, reason: '', query: '' })}
                 style={[styles.modalBtn, { borderColor: palette.border, borderWidth: 1 }]}
               >
-                <Text style={{ color: palette.inkSecondary, fontWeight: '600' }}>Keep Free</Text>
+                <Text style={{ color: palette.inkSecondary, fontWeight: '600' }}>Keep Standard</Text>
               </Pressable>
               <Pressable
                 onPress={() => {
@@ -972,6 +978,35 @@ export function IdeaLabScreen() {
                   </Pressable>
                 ))}
               </View>
+              {(launchFormat === 'Reel' || launchFormat === 'Long_Video') && (
+                <>
+                  <Text style={[styles.inputLabel, { color: palette.inkSecondary, marginTop: 10 }]}>
+                    Video Style
+                  </Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                    {[
+                      { id: 'hyperframes_motion' as const, label: 'Motion Graphics + B-Roll' },
+                      { id: '2d_animation' as const, label: '2D Character & Scene Studio' },
+                    ].map((opt) => (
+                      <Pressable
+                        key={opt.id}
+                        onPress={() => setLaunchVisualMode(opt.id)}
+                        style={[
+                          styles.pill,
+                          {
+                            backgroundColor:
+                              launchVisualMode === opt.id ? palette.accentSoft : palette.canvas,
+                            borderColor:
+                              launchVisualMode === opt.id ? palette.accent : palette.border,
+                          },
+                        ]}
+                      >
+                        <Text style={{ fontSize: 12, color: palette.ink }}>{opt.label}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                </>
+              )}
               <Text style={[styles.inputLabel, { color: palette.inkSecondary, marginTop: 10 }]}>
                 Channels
               </Text>
@@ -1034,40 +1069,65 @@ const styles = StyleSheet.create({
   scroll: { padding: 14, paddingBottom: 32, gap: 12 },
   pillRow: { marginBottom: 4 },
   pill: {
+    minHeight: 40,
+    justifyContent: 'center',
     borderWidth: 1,
     borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     marginRight: 8,
   },
   langRow: { flexDirection: 'row', gap: 6, marginTop: 4 },
-  langChip: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5 },
-  section: { gap: 10 },
+  langChip: {
+    minHeight: 36,
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  section: { gap: 12 },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  card: { borderWidth: 1, borderRadius: 14, padding: 14 },
-  cardTitle: { fontSize: 15, fontWeight: '700' },
-  mutedText: { fontSize: 12, marginTop: 4, lineHeight: 18 },
-  msgBubble: { borderWidth: 1, borderRadius: 14, padding: 12, maxWidth: '92%' },
+  card: {
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 16,
+    elevation: 1,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 3,
+  },
+  cardTitle: { fontSize: 15.5, fontWeight: '700' },
+  mutedText: { fontSize: 12.5, marginTop: 4, lineHeight: 19 },
+  msgBubble: { borderWidth: 1, borderRadius: 16, padding: 13, maxWidth: '92%' },
   subBox: { borderWidth: 1, borderRadius: 10, padding: 8, marginTop: 8, gap: 3 },
   subBoxTitle: { fontSize: 11, fontWeight: '700' },
   sourcesBox: { marginTop: 8, paddingTop: 6, borderTopWidth: 1, borderTopColor: '#E2E8F0' },
-  deepBtn: { marginTop: 8, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 12, alignSelf: 'flex-start' },
-  composerCard: { borderWidth: 1, borderRadius: 14, padding: 10, gap: 8 },
+  deepBtn: { marginTop: 8, borderRadius: 10, minHeight: 40, justifyContent: 'center', paddingVertical: 8, paddingHorizontal: 14, alignSelf: 'flex-start' },
+  composerCard: { borderWidth: 1, borderRadius: 16, padding: 12, gap: 8 },
   composerRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  micBtn: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
-  textInput: { flex: 1, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, minHeight: 44, fontSize: 14 },
-  sendBtn: { width: 44, height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  micBtn: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  textInput: { flex: 1, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, minHeight: 48, fontSize: 14.5 },
+  sendBtn: { width: 48, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   manualDeepRow: {
+    minHeight: 42,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
     borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: 10,
     paddingVertical: 8,
   },
-  smallBtn: { borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 },
-  badge: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4 },
+  smallBtn: {
+    minHeight: 42,
+    justifyContent: 'center',
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  badge: { borderRadius: 8, paddingHorizontal: 9, paddingVertical: 4 },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(15, 23, 42, 0.55)',
@@ -1075,9 +1135,9 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   modalScrollWrap: { flexGrow: 1, justifyContent: 'center' },
-  modalCard: { borderRadius: 16, padding: 16 },
-  modalInput: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, marginTop: 6, fontSize: 14 },
-  inputLabel: { fontSize: 12, fontWeight: '600', marginTop: 8 },
+  modalCard: { borderRadius: 18, padding: 18 },
+  modalInput: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, minHeight: 48, paddingVertical: 10, marginTop: 6, fontSize: 14.5 },
+  inputLabel: { fontSize: 12.5, fontWeight: '600', marginTop: 8 },
   modalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 14 },
-  modalBtn: { borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10 },
+  modalBtn: { minHeight: 44, justifyContent: 'center', borderRadius: 12, paddingHorizontal: 16, paddingVertical: 10 },
 });

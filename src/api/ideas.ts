@@ -120,7 +120,7 @@ export function launchMobileIdeaBrief(
     format?: IdeaFormat;
     channelIds: string[];
     publishNow?: boolean;
-    visualMode?: '2d_animation' | 'ai_images' | 'hybrid' | '3d_presenter';
+    visualMode?: 'hyperframes_motion' | '2d_animation' | 'ai_images' | 'hybrid' | '3d_presenter';
     idempotencyKey?: string;
   },
 ): Promise<

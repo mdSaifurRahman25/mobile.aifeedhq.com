@@ -45,6 +45,11 @@ function AccountStackNavigator() {
         options={{ headerShown: false }}
       />
       <AccountStack.Screen
+        name="Channels"
+        component={ChannelsScreen}
+        options={{ headerShown: false }}
+      />
+      <AccountStack.Screen
         name="Billing"
         component={BillingScreen}
         options={{ headerShown: false }}
@@ -63,7 +68,7 @@ function SafeBottomTabBar(props: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const bottomInset = Math.max(
     insets.bottom,
-    Platform.OS === 'android' ? 16 : 10,
+    Platform.OS === 'android' ? 14 : 10,
   );
 
   return (
@@ -93,23 +98,22 @@ function MainTabNavigator() {
           backgroundColor: palette.surface,
           borderTopWidth: 0,
           elevation: 0,
-          height: 60,
-          paddingBottom: 6,
+          height: 66,
+          paddingBottom: 8,
           paddingTop: 6,
         },
         tabBarActiveTintColor: palette.accentInk,
         tabBarInactiveTintColor: palette.inkMuted,
-        tabBarLabelStyle: { fontSize: 10, fontWeight: '600' },
+        tabBarLabelStyle: { fontSize: 11.5, fontWeight: '600', marginTop: 2 },
         tabBarIcon: ({ color, size, focused }) => {
           const iconMap: Record<
             string,
             [keyof typeof Ionicons.glyphMap, keyof typeof Ionicons.glyphMap]
           > = {
             Dashboard: ['grid', 'grid-outline'],
-            Ideas: ['mic', 'mic-outline'],
+            Ideas: ['bulb', 'bulb-outline'],
             Posts: ['calendar', 'calendar-outline'],
             Inbox: ['chatbubble-ellipses', 'chatbubble-ellipses-outline'],
-            Channels: ['share-social', 'share-social-outline'],
             Account: ['person-circle', 'person-circle-outline'],
           };
           const [activeIcon, inactiveIcon] = iconMap[route.name] || [
@@ -117,20 +121,28 @@ function MainTabNavigator() {
             'ellipse-outline',
           ];
           return (
-            <Ionicons
-              name={focused ? activeIcon : inactiveIcon}
-              size={size}
-              color={color}
-            />
+            <View
+              style={{
+                backgroundColor: focused ? palette.navActive : 'transparent',
+                borderRadius: 16,
+                paddingHorizontal: 14,
+                paddingVertical: 4,
+              }}
+            >
+              <Ionicons
+                name={focused ? activeIcon : inactiveIcon}
+                size={Math.min(22, size)}
+                color={color}
+              />
+            </View>
           );
         },
       })}
     >
       <Tab.Screen name="Dashboard" component={DashboardScreen} options={{ title: 'Home' }} />
       <Tab.Screen name="Ideas" component={IdeaLabScreen} options={{ title: 'Ideas' }} />
-      <Tab.Screen name="Posts" component={SchedulerScreen} />
-      <Tab.Screen name="Inbox" component={InboxScreen} />
-      <Tab.Screen name="Channels" component={ChannelsScreen} />
+      <Tab.Screen name="Posts" component={SchedulerScreen} options={{ title: 'Posts' }} />
+      <Tab.Screen name="Inbox" component={InboxScreen} options={{ title: 'Inbox' }} />
       <Tab.Screen
         name="Account"
         component={AccountStackNavigator}

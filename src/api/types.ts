@@ -361,7 +361,7 @@ export interface AdminDiagnosticsPayload {
   }[];
 }
 
-export type AdminTtsProvider = 'edge-tts' | 'zeotool' | 'fish-audio' | 'elevenlabs';
+export type AdminTtsProvider = 'edge-tts' | 'kokoro' | 'zeotool' | 'elevenlabs';
 
 export interface AdminImageModelItem {
   id: string;
@@ -408,11 +408,10 @@ export interface AiPlatformSettingsPayload {
     englishOverlayFont: string;
     ttsProvider: AdminTtsProvider;
     ttsEdgeVoice: string;
-    ttsFishAudioVoiceId: string;
-    ttsFishAudioModel: string;
+    ttsKokoroVoice?: string;
     ttsElevenLabsVoiceId: string;
     ttsElevenLabsModelId: string;
-    fishAudioApiKeyConfigured: boolean;
+    zeotoolApiKeyConfigured?: boolean;
     elevenLabsApiKeyConfigured: boolean;
     ttsPresets: TtsVoicePresetItem[];
     updatedAt: string | null;

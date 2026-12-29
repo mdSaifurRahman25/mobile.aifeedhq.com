@@ -11,7 +11,6 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiV1Request } from '../api/client';
 import {
-  CapabilitiesPayload,
   SocialChannelItem,
   SocialPlatform,
   WorkspaceConfigItem,
@@ -48,7 +47,6 @@ export function ChannelsScreen() {
   const { palette } = useTheme();
   const { activeTenantId, isTenantAdmin, meData } = useAuth();
 
-  const [capabilities, setCapabilities] = useState<CapabilitiesPayload | null>(null);
   const [workspaces, setWorkspaces] = useState<WorkspaceConfigItem[]>([]);
   const [selectedWsId, setSelectedWsId] = useState('');
   const [isCreatingWs, setIsCreatingWs] = useState(false);
@@ -108,16 +106,10 @@ export function ChannelsScreen() {
   const fetchAll = useCallback(
     async (tenantId: string, preferredWsId?: string) => {
       if (!tenantId) return;
-      const [wsRes, capRes] = await Promise.all([
-        apiV1Request<{ workspaces: WorkspaceConfigItem[] }>(
-          '/api/v1/workspaces',
-          { tenantId },
-        ),
-        apiV1Request<CapabilitiesPayload>('/api/v1/capabilities', {
-          tenantId,
-        }),
-      ]);
-      if (capRes.ok && capRes.data) setCapabilities(capRes.data);
+      const wsRes = await apiV1Request<{ workspaces: WorkspaceConfigItem[] }>(
+        '/api/v1/workspaces',
+        { tenantId },
+      );
       if (wsRes.ok && wsRes.data) {
         const list = wsRes.data.workspaces;
         setWorkspaces(list);
@@ -350,7 +342,8 @@ export function ChannelsScreen() {
     >
       <BrandHeader
         title="Channels & Workspace"
-        subtitle="Google Sheets, AI Brain & 6 Social Platforms"
+        subtitle="Manage connected social channels & AI Brain"
+        showBack
       />
 
       <ScrollView
@@ -365,29 +358,6 @@ export function ChannelsScreen() {
       >
         <NoticeBanner message={notice} tone="success" />
         <NoticeBanner message={error} tone="error" />
-
-        {capabilities ? (
-          <View style={styles.capsRow}>
-            {[
-              `Text: ${capabilities.textProvider || 'none'}`,
-              `Image: ${capabilities.imageProvider || 'none'}`,
-              `FFmpeg: ${capabilities.ffmpeg.available ? 'ready' : 'off'}`,
-              `Storage: ${capabilities.objectStorage || 'local'}`,
-            ].map((item) => (
-              <View
-                key={item}
-                style={[
-                  styles.capPill,
-                  { backgroundColor: palette.surface, borderColor: palette.border },
-                ]}
-              >
-                <Text style={[styles.capText, { color: palette.inkSecondary }]}>
-                  {item}
-                </Text>
-              </View>
-            ))}
-          </View>
-        ) : null}
 
         {/* Workspace Settings */}
         <View

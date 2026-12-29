@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
 import React, { useState } from 'react';
 import {
   Modal,
@@ -14,10 +15,13 @@ import { useTheme } from '../theme/tokens';
 export function BrandHeader({
   title,
   subtitle,
+  showBack = false,
 }: {
   title: string;
   subtitle?: string;
+  showBack?: boolean;
 }) {
+  const navigation = useNavigation();
   const { palette, themeMode, cycleThemeMode } = useTheme();
   const { tenants, activeTenant, selectTenant, meData } = useAuth();
   const [orgModalOpen, setOrgModalOpen] = useState(false);
@@ -38,9 +42,22 @@ export function BrandHeader({
     >
       <View style={styles.topRow}>
         <View style={styles.brandRow}>
-          <View style={[styles.logoDot, { backgroundColor: palette.ctaBg }]}>
-            <Ionicons name="sparkles" size={14} color="#FFFFFF" />
-          </View>
+          {showBack && navigation.canGoBack() ? (
+            <Pressable
+              onPress={() => navigation.goBack()}
+              accessibilityLabel="Go back"
+              style={[
+                styles.iconBtn,
+                { backgroundColor: palette.elevated, borderColor: palette.border },
+              ]}
+            >
+              <Ionicons name="arrow-back" size={20} color={palette.ink} />
+            </Pressable>
+          ) : (
+            <View style={[styles.logoDot, { backgroundColor: palette.ctaBg }]}>
+              <Ionicons name="sparkles" size={14} color="#FFFFFF" />
+            </View>
+          )}
           <Text style={[styles.title, { color: palette.ink }]} numberOfLines={1}>
             {title}
           </Text>
@@ -55,7 +72,7 @@ export function BrandHeader({
               ]}
             >
               <Text style={[styles.roleText, { color: palette.accentInk }]}>
-                SUPER ADMIN
+                ADMIN
               </Text>
             </View>
           ) : null}
@@ -66,10 +83,10 @@ export function BrandHeader({
           accessibilityLabel="Toggle theme"
           style={[
             styles.iconBtn,
-            { backgroundColor: palette.canvas, borderColor: palette.border },
+            { backgroundColor: palette.elevated, borderColor: palette.border },
           ]}
         >
-          <Ionicons name={themeIcon} size={18} color={palette.ink} />
+          <Ionicons name={themeIcon} size={20} color={palette.ink} />
         </Pressable>
       </View>
 
@@ -186,37 +203,37 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   logoDot: {
-    width: 24,
-    height: 24,
-    borderRadius: 7,
+    width: 30,
+    height: 30,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
   },
   title: {
-    fontSize: 16.5,
+    fontSize: 19,
     fontWeight: '700',
     flexShrink: 1,
   },
   roleTag: {
     borderWidth: 1,
     borderRadius: 999,
-    paddingHorizontal: 7,
+    paddingHorizontal: 8,
     paddingVertical: 2,
   },
   roleText: {
-    fontSize: 9.5,
+    fontSize: 10,
     fontWeight: '700',
   },
   subtitle: {
     flex: 1,
-    fontSize: 12,
+    fontSize: 12.5,
   },
   orgBtn: {
-    minHeight: 36,
-    maxWidth: 185,
+    minHeight: 40,
+    maxWidth: 190,
     borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 10,
+    borderRadius: 12,
+    paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
@@ -227,10 +244,10 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   iconBtn: {
-    minHeight: 38,
-    minWidth: 38,
+    minHeight: 48,
+    minWidth: 48,
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },

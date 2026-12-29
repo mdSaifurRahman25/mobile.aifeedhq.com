@@ -131,6 +131,7 @@ export function AdminScreen() {
       <BrandHeader
         title="Platform Admin"
         subtitle={isSuperAdmin ? 'SUPER_ADMIN Unlimited Access' : 'Operator Console'}
+        showBack
       />
 
       <ScrollView

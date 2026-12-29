@@ -20,10 +20,12 @@ import { StatusBadge } from './StatusBadge';
 export function PostDetailModal({
   log,
   timeZone,
+  showTelemetry = false,
   onClose,
 }: {
   log: PostLogItem | null;
   timeZone?: string | null;
+  showTelemetry?: boolean;
   onClose: () => void;
 }) {
   const { palette } = useTheme();
@@ -148,10 +150,11 @@ export function PostDetailModal({
             </View>
           ) : null}
 
-          {/* AI Model & Generation Cost Telemetry */}
-          {log.usedImageModel ||
-          log.usedTextModel ||
-          (typeof log.generationCostUsd === 'number' && log.generationCostUsd > 0) ? (
+          {/* AI Model & Generation Cost Telemetry (Admin only) */}
+          {showTelemetry &&
+          (log.usedImageModel ||
+            log.usedTextModel ||
+            (typeof log.generationCostUsd === 'number' && log.generationCostUsd > 0)) ? (
             <View style={styles.blockWrap}>
               <Text style={[styles.blockTitle, { color: palette.inkMuted }]}>
                 AI Model &amp; Cost Telemetry
@@ -202,7 +205,7 @@ export function PostDetailModal({
                           },
                         ]}
                       >
-                        {log.costIsEstimated ? '(Est.)' : '(Runware Actual)'}
+                        {log.costIsEstimated ? '(Est.)' : '(Actual)'}
                       </Text>
                     </View>
                   </View>

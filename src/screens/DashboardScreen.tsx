@@ -209,7 +209,7 @@ export function DashboardScreen() {
         ) : null}
 
         <PrimaryButton
-          title={syncing ? 'Syncing Google Sheet...' : 'Sync Sheet Now'}
+          title={syncing ? 'Syncing Posts...' : 'Sync Scheduled Posts'}
           loading={syncing}
           onPress={() => void handleSyncNow()}
         />
@@ -380,10 +380,10 @@ const styles = StyleSheet.create({
   scroll: { padding: 16, gap: 14 },
   chipsRow: { gap: 8, paddingVertical: 2 },
   chip: {
-    minHeight: 40,
+    minHeight: 44,
     borderWidth: 1,
     borderRadius: 999,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     justifyContent: 'center',
   },
   chipText: { fontSize: 13, fontWeight: '600' },
@@ -394,9 +394,14 @@ const styles = StyleSheet.create({
   },
   panel: {
     borderWidth: 1,
-    borderRadius: 16,
-    padding: 15,
+    borderRadius: 18,
+    padding: 16,
     gap: 12,
+    elevation: 1,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 3,
   },
   panelHead: {
     flexDirection: 'row',

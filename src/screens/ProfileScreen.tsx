@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import * as Updates from 'expo-updates';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -228,23 +229,70 @@ export function ProfileScreen() {
         <NoticeBanner message={notice} tone="success" />
         <NoticeBanner message={error} tone="error" />
 
-        {/* Quick Navigation */}
-        <View style={styles.quickNavRow}>
-          <View style={{ flex: 1 }}>
-            <PrimaryButton
-              title="Billing & Quota"
-              variant="secondary"
-              onPress={() => navigation.navigate('Billing')}
-            />
-          </View>
-          {isOperator ? (
-            <View style={{ flex: 1 }}>
-              <PrimaryButton
-                title="Admin Console"
-                onPress={() => navigation.navigate('Admin')}
-              />
-            </View>
-          ) : null}
+        {/* Workspace & Account Shortcuts (Material 3 List Rows) */}
+        <View
+          style={[
+            styles.panel,
+            { backgroundColor: palette.surface, borderColor: palette.border, gap: 8 },
+          ]}
+        >
+          <Text style={[styles.panelTitle, { color: palette.ink }]}>
+            Workspace &amp; Billing
+          </Text>
+          {[
+            {
+              route: 'Channels',
+              title: 'Channels & Workspaces',
+              sub: 'Connected social pages & AI Brain settings',
+              icon: 'share-social-outline' as const,
+            },
+            {
+              route: 'Billing',
+              title: 'Billing & Credits',
+              sub: 'Monthly plan usage & wallet balance',
+              icon: 'card-outline' as const,
+            },
+            ...(isOperator
+              ? [
+                  {
+                    route: 'Admin',
+                    title: 'Admin Console',
+                    sub: 'Platform AI models, voice & operator controls',
+                    icon: 'shield-checkmark-outline' as const,
+                  },
+                ]
+              : []),
+          ].map((item) => (
+            <Pressable
+              key={item.route}
+              onPress={() => navigation.navigate(item.route)}
+              style={({ pressed }) => [
+                styles.navHubRow,
+                {
+                  backgroundColor: pressed ? palette.navActive : palette.canvas,
+                  borderColor: palette.border,
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.navIconWrap,
+                  { backgroundColor: palette.accentSoft },
+                ]}
+              >
+                <Ionicons name={item.icon} size={20} color={palette.accentInk} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.memberName, { color: palette.ink }]}>
+                  {item.title}
+                </Text>
+                <Text style={[styles.memberSub, { color: palette.inkMuted }]}>
+                  {item.sub}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={palette.inkMuted} />
+            </Pressable>
+          ))}
         </View>
 
         {/* Theme Switcher */}
@@ -497,6 +545,23 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   scroll: { padding: 16, gap: 14 },
   quickNavRow: { flexDirection: 'row', gap: 10 },
+  navHubRow: {
+    minHeight: 56,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  navIconWrap: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   panel: {
     borderWidth: 1,
     borderRadius: 16,
